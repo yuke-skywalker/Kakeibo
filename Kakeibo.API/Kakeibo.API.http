@@ -1,0 +1,6 @@
+@Kakeibo.API_HostAddress = http://localhost:5225
+
+GET {{Kakeibo.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

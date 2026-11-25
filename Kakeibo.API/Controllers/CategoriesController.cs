@@ -1,0 +1,151 @@
+using System.Security.Claims;
+using Kakeibo.Infrastructure.Data;
+using Kakeibo.Infrastructure.Models;
+using Kakeibo.Infrastructure.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+[ApiController]
+[Authorize]
+[Route("api/[controller]")]
+public class CategoriesController : ControllerBase
+{
+    private readonly AppDbContext _db;
+
+    public CategoriesController(AppDbContext db) => _db = db;
+
+    private string CurrentUserId =>
+        User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("Missing user id claim.");
+
+    public record CategoryInfo(
+        string Name,
+        int ExpenseCount,
+        decimal TotalSpent,
+        decimal SpentThisMonth,
+        bool IsExcludedFromReports,
+        decimal? MonthlyBudget,
+        bool HasRule,
+        bool IsHardcoded);
+
+    [HttpGet]
+    public async Task<IActionResult> GetNames(CancellationToken ct)
+    {
+        return Ok(await BuildNameListAsync(ct));
+    }
+
+    [HttpGet("stats")]
+    public async Task<IActionResult> GetStats(CancellationToken ct)
+    {
+        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var expenses = await _db.Expenses
+            .Where(e => e.UserId == CurrentUserId)
+            .Select(e => new { e.Category, e.Amount, e.Date, e.IsExcludedFromReports })
+            .ToListAsync(ct);
+
+        var rules = await _db.CategoryRules
+            .Where(r => r.UserId == CurrentUserId)
+            .Select(r => r.Category)
+            .ToListAsync(ct);
+
+        var settings = await _db.CategorySettings
+            .Where(s => s.UserId == CurrentUserId)
+            .ToListAsync(ct);
+        var settingsByName = settings.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
+
+        var allNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in CategoryRules.HardcodedCategories) allNames.Add(c);
+        foreach (var e in expenses) if (!string.IsNullOrWhiteSpace(e.Category)) allNames.Add(e.Category);
+        foreach (var r in rules) if (!string.IsNullOrWhiteSpace(r)) allNames.Add(r);
+
+        var expenseStats = expenses
+            .GroupBy(e => e.Category, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => new
+                {
+                    Count = g.Count(),
+                    Total = g.Where(e => e.Amount < 0).Sum(e => Math.Abs(e.Amount)),
+                    SpentThisMonth = g.Where(e => e.Amount < 0 && !e.IsExcludedFromReports && e.Date >= monthStart)
+                                      .Sum(e => Math.Abs(e.Amount)),
+                },
+                StringComparer.OrdinalIgnoreCase);
+
+        var ruleSet = new HashSet<string>(rules, StringComparer.OrdinalIgnoreCase);
+        var hardcodedSet = new HashSet<string>(CategoryRules.HardcodedCategories, StringComparer.OrdinalIgnoreCase);
+
+        var result = allNames
+            .Select(n => new CategoryInfo(
+                Name: n,
+                ExpenseCount: expenseStats.TryGetValue(n, out var s) ? s.Count : 0,
+                TotalSpent: expenseStats.TryGetValue(n, out var s2) ? s2.Total : 0m,
+                SpentThisMonth: expenseStats.TryGetValue(n, out var s3) ? s3.SpentThisMonth : 0m,
+                IsExcludedFromReports: settingsByName.TryGetValue(n, out var cfg) && cfg.IsExcludedFromReports,
+                MonthlyBudget: settingsByName.TryGetValue(n, out var cfg2) ? cfg2.MonthlyBudget : null,
+                HasRule: ruleSet.Contains(n),
+                IsHardcoded: hardcodedSet.Contains(n)))
+            .OrderByDescending(c => c.TotalSpent)
+            .ThenBy(c => c.Name)
+            .ToList();
+
+        return Ok(result);
+    }
+
+    public record UpdateCategoryRequest(bool? IsExcludedFromReports, decimal? MonthlyBudget);
+
+    [HttpPut("{name}")]
+    public async Task<IActionResult> Update(string name, UpdateCategoryRequest req, CancellationToken ct)
+    {
+        var trimmed = (name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return BadRequest(new { error = "Category name required." });
+
+        var setting = await _db.CategorySettings
+            .FirstOrDefaultAsync(s => s.UserId == CurrentUserId && s.Name == trimmed, ct);
+
+        if (setting is null)
+        {
+            setting = new CategorySetting
+            {
+                UserId = CurrentUserId,
+                Name = trimmed,
+                IsExcludedFromReports = req.IsExcludedFromReports ?? false,
+                MonthlyBudget = req.MonthlyBudget,
+            };
+            _db.CategorySettings.Add(setting);
+        }
+        else
+        {
+            if (req.IsExcludedFromReports is not null) setting.IsExcludedFromReports = req.IsExcludedFromReports.Value;
+            if (req.MonthlyBudget is not null) setting.MonthlyBudget = req.MonthlyBudget < 0 ? null : req.MonthlyBudget;
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return Ok(new { setting.Name, setting.IsExcludedFromReports, setting.MonthlyBudget });
+    }
+
+    private async Task<List<string>> BuildNameListAsync(CancellationToken ct)
+    {
+        var fromExpenses = await _db.Expenses
+            .Where(e => e.UserId == CurrentUserId && e.Category != CategoryRules.Uncategorized)
+            .Select(e => e.Category)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var fromRules = await _db.CategoryRules
+            .Where(r => r.UserId == CurrentUserId)
+            .Select(r => r.Category)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return CategoryRules.HardcodedCategories
+            .Concat(fromExpenses)
+            .Concat(fromRules)
+            .Select(c => c.Trim())
+            .Where(c => !string.IsNullOrEmpty(c))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c)
+            .ToList();
+    }
+}

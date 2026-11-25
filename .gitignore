@@ -1,0 +1,38 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.pidb
+.vs/
+*.rsuser
+*.cache
+*.vscache
+
+# EF Core
+*.db
+*.db-journal
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+
+# Env / local config (don't commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/*.local.json
+
+# Build output
+*.tsbuildinfo

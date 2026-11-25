@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "npm: dev (Kakeibo.Web)",
+      "type": "npm",
+      "script": "dev",
+      "path": "Kakeibo.Web",
+      "isBackground": true,
+      "problemMatcher": {
+                "base": "$tsc-watch", // Use a relevant built-in matcher, e.g., $tsc-watch, $eslint-stylish, etc.
+                "background": {
+                    "activeOnStart": true,
+                    // Regex pattern that signals the task has started its watch loop
+                    "beginsPattern": ".*Starting compilation in watch mode.*", 
+                    // Regex pattern that signals a compilation/build has completed
+                    "endsPattern": ".*Watching for file changes.*" 
+                }
+            }
+    }
+  ]
+}
