@@ -1,0 +1,62 @@
+# Kakeibo
+
+A personal spending tracker built around the Japanese *kakeibo* idea of mindful money management. Upload your bank statements, auto-categorise transactions, teach it your local merchants, and see where your money actually goes.
+
+## What it does
+
+- **Import ANZ (NZ) xlsx statements** — split into structured fields (Type, Details, Particulars, Code, Reference) and deduplicated on re-upload so you can drop the same file in twice without creating duplicates.
+- **Auto-categorise** — a built-in rule set for common NZ merchants (Countdown, Z Energy, Netflix, Les Mills, Mitre 10, ...) covers the obvious. A **Reconcile** page groups the rest by suggested merchant so you teach the system with a couple of clicks per bucket.
+- **Per-user rules** — your saved patterns override the built-in ones and persist across imports. Exportable as JSON for sharing or backup.
+- **Categories page** — every category you've touched, with per-category toggles for *hide from reports* (useful for inter-account transfers and one-off movements) and a *monthly budget* field.
+- **Dashboard** — current-month pie chart, stacked bar chart of spending-by-category-by-month, and budget progress bars.
+- **One-off edits** — change a single transaction's category without creating a rule, add a note, or exclude it from reports.
+
+## Tech
+
+- **API**: ASP.NET Core 10, Entity Framework Core, Postgres (via `Npgsql.EntityFrameworkCore.PostgreSQL`).
+- **Auth**: ASP.NET Core Identity with JWT bearer tokens.
+- **Web**: Vite + React 19 + TypeScript + MUI 7 (`@mui/material`, `@mui/x-charts`, `material-react-table`).
+- **Statement parsing**: `ClosedXML` for xlsx.
+- **Local DB**: Postgres 16 via `docker-compose.yml` (or use an existing Postgres if you'd rather).
+
+## Running locally
+
+Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download), Node 20+, Docker (or OrbStack / any Docker-compatible runtime), and the EF Core CLI (`dotnet tool install --global dotnet-ef`).
+
+```bash
+# 1. Start Postgres
+docker compose up -d
+
+# 2. Apply EF migrations
+dotnet ef database update -p Kakeibo.Infrastructure -s Kakeibo.API
+
+# 3. Run the API (http://localhost:5225)
+dotnet run --project Kakeibo.API
+
+# 4. In another terminal: run the Vite dev server (http://localhost:5173)
+cd Kakeibo.Web
+npm install
+npm run dev
+```
+
+Open http://localhost:5173, register a user, upload an ANZ xlsx transaction export, and the pipeline takes it from there.
+
+## Project layout
+
+```
+Kakeibo.API/              ASP.NET Core API — controllers, Program.cs, DI
+Kakeibo.Infrastructure/   EF Core DbContext, entities, migrations, importer, rules
+Kakeibo.Web/              Vite + React frontend
+docker-compose.yml        Local Postgres
+```
+
+## Status
+
+Working end-to-end for ANZ (NZ) statements. The categorisation rule list skews NZ-centric but is editable per-user.
+
+### Likely next steps
+
+- Income tracking (either via importing a payroll account or manual monthly figure).
+- 50 / 30 / 20 bucket view once income is wired in.
+- Receipt scanning via a multimodal model (stretch).
+- Infra pipeline: Dockerfiles for API + Web, Terraform on AWS, GitHub Actions CI/CD.
