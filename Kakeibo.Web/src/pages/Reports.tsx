@@ -15,7 +15,12 @@ type Expense = {
   category: string
   amount: number
   description: string | null
+  transactionType: string | null
   isExcludedFromReports: boolean
+}
+
+function isRefund(e: Expense): boolean {
+  return (e.transactionType ?? '').toLowerCase().includes('refund')
 }
 
 const nzd = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' })
@@ -91,6 +96,7 @@ export default function Reports() {
     let incoming = 0
     for (const e of monthExpenses) {
       if (e.amount < 0) out += Math.abs(e.amount)
+      else if (isRefund(e)) out -= e.amount // refund offsets spending in its category
       else incoming += e.amount
     }
     return { out, incoming, net: incoming - out, count: monthExpenses.length }
@@ -100,14 +106,17 @@ export default function Reports() {
   const spendingByCategory = useMemo<CategoryRow[]>(() => {
     const map = new Map<string, { total: number; count: number }>()
     for (const e of monthExpenses) {
-      if (e.amount >= 0) continue // expenses only; income handled separately
+      const refund = isRefund(e)
+      if (e.amount >= 0 && !refund) continue // income/transfer in: not spending
       const cat = e.category || 'Uncategorized'
       const current = map.get(cat) ?? { total: 0, count: 0 }
-      current.total += Math.abs(e.amount)
+      // Negative amount = spending, positive refund = offset.
+      current.total += -e.amount
       current.count += 1
       map.set(cat, current)
     }
     return [...map.entries()]
+      .filter(([, v]) => v.total !== 0)
       .map(([category, v]) => ({ category, total: v.total, count: v.count }))
       .sort((a, b) => b.total - a.total)
   }, [monthExpenses])

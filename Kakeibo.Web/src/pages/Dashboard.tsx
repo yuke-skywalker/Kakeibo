@@ -15,7 +15,12 @@ type Expense = {
   date: string
   category: string
   amount: number
+  transactionType: string | null
   isExcludedFromReports: boolean
+}
+
+function isRefund(e: Expense): boolean {
+  return (e.transactionType ?? '').toLowerCase().includes('refund')
 }
 
 type CategoryInfo = {
@@ -81,7 +86,7 @@ export default function Dashboard() {
     for (const e of expenses) {
       if (e.isExcludedFromReports) continue
       if (excludedCategories.has((e.category ?? '').toLowerCase())) continue
-      if (e.amount >= 0) continue
+      if (e.amount >= 0 && !isRefund(e)) continue
       set.add(e.category || 'Uncategorized')
     }
     return [...set].sort()
@@ -104,7 +109,8 @@ export default function Dashboard() {
     for (const e of expenses) {
       if (e.isExcludedFromReports) continue
       if (excludedCategories.has((e.category ?? '').toLowerCase())) continue
-      if (e.amount >= 0) continue
+      const refund = isRefund(e)
+      if (e.amount >= 0 && !refund) continue
       if (!catFilter.has((e.category ?? '').toLowerCase())) continue
       const d = new Date(e.date)
       const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -112,7 +118,7 @@ export default function Dashboard() {
       const cat = e.category || 'Uncategorized'
       if (!map.has(cat)) map.set(cat, new Map())
       const inner = map.get(cat)!
-      inner.set(monthKey, (inner.get(monthKey) ?? 0) + Math.abs(e.amount))
+      inner.set(monthKey, (inner.get(monthKey) ?? 0) + (-e.amount))
     }
 
     const months = [...monthsSet].sort()
@@ -155,12 +161,14 @@ export default function Dashboard() {
       if (excludedCategories.has((e.category ?? '').toLowerCase())) continue
       const d = new Date(e.date)
       if (d < monthStart || d > monthEnd) continue
-      if (e.amount >= 0) continue
+      const refund = isRefund(e)
+      if (e.amount >= 0 && !refund) continue
       const cat = e.category || 'Uncategorized'
       if (allowList && !allowList.has(cat.toLowerCase())) continue
-      map.set(cat, (map.get(cat) ?? 0) + Math.abs(e.amount))
+      map.set(cat, (map.get(cat) ?? 0) + (-e.amount))
     }
     return [...map.entries()]
+      .filter(([, total]) => total > 0)
       .map(([category, total]) => ({ category, total }))
       .sort((a, b) => b.total - a.total)
   }, [expenses, excludedCategories, monthStart, monthEnd, pieFilter])

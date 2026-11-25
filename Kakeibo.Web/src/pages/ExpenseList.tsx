@@ -37,6 +37,7 @@ export default function Expenses() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedMonth, setSelectedMonth] = useState<string>('')
   const [search, setSearch] = useState('')
+  const [showMoneyIn, setShowMoneyIn] = useState(false)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [editCategory, setEditCategory] = useState('')
   const [editNote, setEditNote] = useState('')
@@ -70,10 +71,41 @@ export default function Expenses() {
     return [...set].sort().reverse() // newest first
   }, [expenses])
 
+  const refundedPairs = useMemo<Set<number>>(() => {
+    // Identify refund rows and pair each with a prior expense in the same category
+    // and matching absolute amount, within a 180-day window. Hides both.
+    const ids = new Set<number>()
+    const refunds = expenses.filter(e => (e.transactionType ?? '').toLowerCase().includes('refund'))
+    const spent = expenses
+      .filter(e => e.amount < 0)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    const used = new Set<number>()
+    const WINDOW_MS = 180 * 24 * 60 * 60 * 1000
+
+    for (const refund of refunds) {
+      const rDate = new Date(refund.date).getTime()
+      const rCat = (refund.category ?? '').toLowerCase()
+      const match = spent.find(e =>
+        !used.has(e.id) &&
+        Math.abs(e.amount) === refund.amount &&
+        (e.category ?? '').toLowerCase() === rCat &&
+        Math.abs(rDate - new Date(e.date).getTime()) < WINDOW_MS,
+      )
+      if (match) {
+        used.add(match.id)
+        ids.add(match.id)
+        ids.add(refund.id)
+      }
+    }
+    return ids
+  }, [expenses])
+
   const filteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase()
     const catSet = selectedCategories.length === 0 ? null : new Set(selectedCategories.map(c => c.toLowerCase()))
     return expenses.filter(e => {
+      if (!showMoneyIn && refundedPairs.has(e.id)) return false
+      if (!showMoneyIn && e.amount > 0) return false
       if (catSet && !catSet.has((e.category ?? '').toLowerCase())) return false
       if (selectedMonth) {
         const d = new Date(e.date)
@@ -88,7 +120,7 @@ export default function Expenses() {
       }
       return true
     })
-  }, [expenses, selectedCategories, selectedMonth, search])
+  }, [expenses, selectedCategories, selectedMonth, search, showMoneyIn, refundedPairs])
 
   function formatMonthKey(key: string) {
     const [y, m] = key.split('-').map(Number)
@@ -227,7 +259,16 @@ export default function Expenses() {
           </div>
         ),
       },
-      { accessorKey: 'amount', header: 'Amount', Cell: ({ cell }: any) => new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(Number(cell.getValue())) },
+      {
+        accessorKey: 'amount',
+        header: 'Amount',
+        Cell: ({ cell }: any) => {
+          const value = Number(cell.getValue())
+          const formatted = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(value)
+          const color = value > 0 ? '#059669' : 'inherit'
+          return <span style={{ color, fontWeight: value > 0 ? 500 : 400 }}>{formatted}</span>
+        },
+      },
       { accessorKey: 'transactionType', header: 'Type', Cell: ({ cell }: any) => cell.getValue() ?? '' },
       { accessorKey: 'particulars', header: 'Particulars', Cell: ({ cell }: any) => cell.getValue() ?? '' },
       {
@@ -338,6 +379,11 @@ export default function Expenses() {
                 ))}
               </Select>
             </FormControl>
+            <FormControlLabel
+              control={<Checkbox size="small" checked={showMoneyIn} onChange={e => setShowMoneyIn(e.target.checked)} />}
+              label={<Typography variant="body2">Include money in</Typography>}
+              sx={{ ml: 0 }}
+            />
             <Typography variant="body2" color="textSecondary">
               {filteredExpenses.length} of {expenses.length} transaction{expenses.length === 1 ? '' : 's'}
             </Typography>

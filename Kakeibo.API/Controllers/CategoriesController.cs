@@ -41,7 +41,7 @@ public class CategoriesController : ControllerBase
         var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var expenses = await _db.Expenses
             .Where(e => e.UserId == CurrentUserId)
-            .Select(e => new { e.Category, e.Amount, e.Date, e.IsExcludedFromReports })
+            .Select(e => new { e.Category, e.Amount, e.Date, e.IsExcludedFromReports, e.TransactionType })
             .ToListAsync(ct);
 
         var rules = await _db.CategoryRules
@@ -59,6 +59,9 @@ public class CategoriesController : ControllerBase
         foreach (var e in expenses) if (!string.IsNullOrWhiteSpace(e.Category)) allNames.Add(e.Category);
         foreach (var r in rules) if (!string.IsNullOrWhiteSpace(r)) allNames.Add(r);
 
+        static bool IsRefund(string? type) =>
+            type != null && type.Contains("refund", StringComparison.OrdinalIgnoreCase);
+
         var expenseStats = expenses
             .GroupBy(e => e.Category, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
@@ -66,9 +69,11 @@ public class CategoriesController : ControllerBase
                 g => new
                 {
                     Count = g.Count(),
-                    Total = g.Where(e => e.Amount < 0).Sum(e => Math.Abs(e.Amount)),
-                    SpentThisMonth = g.Where(e => e.Amount < 0 && !e.IsExcludedFromReports && e.Date >= monthStart)
-                                      .Sum(e => Math.Abs(e.Amount)),
+                    Total = g.Where(e => e.Amount < 0 || IsRefund(e.TransactionType))
+                             .Sum(e => -e.Amount),
+                    SpentThisMonth = g.Where(e => !e.IsExcludedFromReports && e.Date >= monthStart
+                                                    && (e.Amount < 0 || IsRefund(e.TransactionType)))
+                                      .Sum(e => -e.Amount),
                 },
                 StringComparer.OrdinalIgnoreCase);
 
