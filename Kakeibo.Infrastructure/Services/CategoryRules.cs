@@ -260,9 +260,9 @@ public static class CategoryRules
 
         // Insurance (NZ)
         ("AA INSURANCE", "Insurance"),
-        ("AMI INSURANCE", "Insurance"),
-        ("TOWER INSURANCE", "Insurance"),
-        ("STATE INSURANCE", "Insurance"),
+        ("AMI INSURA", "Insurance"), // ANZ truncates "AMI Insurance"
+        ("TOWER INSURA", "Insurance"), // ANZ truncates "Tower Insurance"
+        ("STATE INSURA", "Insurance"), // ANZ truncates "State Insurance"
         ("VERO", "Insurance"),
         ("SOUTHERN CROSS", "Insurance"),
         ("NIB", "Insurance"),

@@ -3,7 +3,7 @@ import { MaterialReactTable } from 'material-react-table'
 import Edit from '@mui/icons-material/Edit'
 import {
   Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, IconButton, Stack, TextField, Typography,
+  FormControl, FormControlLabel, IconButton, InputLabel, MenuItem, Select, Stack, TextField, Typography,
 } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
@@ -35,6 +35,7 @@ export default function Expenses() {
   const [recategorizing, setRecategorizing] = useState(false)
   const [categories, setCategories] = useState<string[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
+  const [selectedMonth, setSelectedMonth] = useState<string>('')
   const [search, setSearch] = useState('')
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [editCategory, setEditCategory] = useState('')
@@ -60,11 +61,25 @@ export default function Expenses() {
 
   useEffect(() => { loadExpenses() }, [loadExpenses])
 
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>()
+    for (const e of expenses) {
+      const d = new Date(e.date)
+      set.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+    }
+    return [...set].sort().reverse() // newest first
+  }, [expenses])
+
   const filteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase()
     const catSet = selectedCategories.length === 0 ? null : new Set(selectedCategories.map(c => c.toLowerCase()))
     return expenses.filter(e => {
       if (catSet && !catSet.has((e.category ?? '').toLowerCase())) return false
+      if (selectedMonth) {
+        const d = new Date(e.date)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+        if (key !== selectedMonth) return false
+      }
       if (q !== '') {
         const haystack = [
           e.category, e.description, e.details, e.particulars, e.code, e.reference, e.transactionType, e.note,
@@ -73,7 +88,68 @@ export default function Expenses() {
       }
       return true
     })
-  }, [expenses, selectedCategories, search])
+  }, [expenses, selectedCategories, selectedMonth, search])
+
+  function formatMonthKey(key: string) {
+    const [y, m] = key.split('-').map(Number)
+    return new Date(y, m - 1, 1).toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' })
+  }
+
+  function normaliseTruncated(value: string): string {
+    // ANZ clips a handful of fields at exactly 12 chars in the xlsx export.
+    // Expand back to the full name for known chains, only when length === 12.
+    if (!value || value.length !== 12) return value
+    const map: Record<string, string> = {
+      'Woolworths N': 'Woolworths',
+      'Tobys Seafoo': 'Tobys Seafood',
+      'The Warehous': 'The Warehouse',
+      'Chemist Ware': 'Chemist Warehouse',
+      'State Insura': 'State Insurance',
+      'Tower Insura': 'Tower Insurance',
+      'AMI Insuranc': 'AMI Insurance',
+      'Life Pharmac': 'Life Pharmacy',
+      'Contact Ener': 'Contact Energy',
+      'Electric Kiw': 'Electric Kiwi',
+      'Event Cinema': 'Event Cinemas',
+      'Harvey Norma': 'Harvey Norman',
+      'Interislande': 'Interislander',
+      'Air New Zeal': 'Air New Zealand',
+      'Noel Leemin': 'Noel Leeming',
+    }
+    return map[value] ?? value
+  }
+
+  function pickLabel(e: Expense): string {
+    const type = (e.transactionType ?? '').toUpperCase()
+    const details = normaliseTruncated(e.details?.trim() ?? '')
+    const particulars = normaliseTruncated(e.particulars?.trim() ?? '')
+    const code = normaliseTruncated(e.code?.trim() ?? '')
+    const reference = normaliseTruncated(e.reference?.trim() ?? '')
+    const hasLetters = (s: string) => /[a-zA-Z]{2,}/.test(s)
+
+    // Visa Purchase / Hold: masked card in Details → merchant is in Code / Reference.
+    if (type.includes('VISA')) {
+      return code || reference || details || e.description || ''
+    }
+
+    // User-managed payments: prefer Particulars (what the user wrote like "Rent")
+    // unless it's empty or just numbers/codes.
+    const userManaged =
+      type.includes('AUTOMATIC') ||
+      type.includes('DIRECT') ||
+      type === 'PAYMENT' ||
+      type === 'TRANSFER'
+    if (userManaged && hasLetters(particulars)) {
+      // If Details is also meaningful and different, show both for context.
+      if (hasLetters(details) && details.toLowerCase() !== particulars.toLowerCase()) {
+        return `${particulars} · ${details}`
+      }
+      return particulars
+    }
+
+    // Default (Eft-Pos / Payment without Particulars / etc.): Details.
+    return details || particulars || code || reference || e.description || ''
+  }
 
   const handleRecategorize = async () => {
     setRecategorizing(true)
@@ -137,21 +213,28 @@ export default function Expenses() {
           </span>
         ),
       },
-      { accessorKey: 'particulars', header: 'Particulars', Cell: ({ cell }: any) => cell.getValue() ?? '' },
-      { accessorKey: 'amount', header: 'Amount', Cell: ({ cell }: any) => new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(Number(cell.getValue())) },
-      { accessorKey: 'transactionType', header: 'Type', Cell: ({ cell }: any) => cell.getValue() ?? '' },
       {
-        id: 'details',
-        header: 'Details',
-        accessorFn: (row: Expense) => row.details ?? row.description ?? '',
+        id: 'label',
+        header: 'Label',
+        size: 260,
+        accessorFn: (row: Expense) => pickLabel(row),
         Cell: ({ row }: any) => (
           <div>
-            <div>{row.original.details ?? row.original.description ?? ''}</div>
+            <div style={{ fontWeight: 500 }}>{pickLabel(row.original)}</div>
             {row.original.note && (
-              <div style={{ fontSize: 12, color: '#6b7280', fontStyle: 'italic' }}>{row.original.note}</div>
+              <div style={{ fontSize: 12, color: 'text.secondary', fontStyle: 'italic' }}>{row.original.note}</div>
             )}
           </div>
         ),
+      },
+      { accessorKey: 'amount', header: 'Amount', Cell: ({ cell }: any) => new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' }).format(Number(cell.getValue())) },
+      { accessorKey: 'transactionType', header: 'Type', Cell: ({ cell }: any) => cell.getValue() ?? '' },
+      { accessorKey: 'particulars', header: 'Particulars', Cell: ({ cell }: any) => cell.getValue() ?? '' },
+      {
+        id: 'details',
+        header: 'Details',
+        accessorFn: (row: Expense) => normaliseTruncated(row.details ?? '') || row.description || '',
+        Cell: ({ cell }: any) => cell.getValue() ?? '',
       },
       { accessorKey: 'reference', header: 'Reference', Cell: ({ cell }: any) => cell.getValue() ?? '' },
     ],
@@ -241,6 +324,20 @@ export default function Expenses() {
                 ))
               }
             />
+            <FormControl size="small" sx={{ minWidth: 180 }}>
+              <InputLabel id="month-filter-label">Month</InputLabel>
+              <Select
+                labelId="month-filter-label"
+                label="Month"
+                value={selectedMonth}
+                onChange={e => setSelectedMonth(e.target.value)}
+              >
+                <MenuItem value="">All time</MenuItem>
+                {availableMonths.map(m => (
+                  <MenuItem key={m} value={m}>{formatMonthKey(m)}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <Typography variant="body2" color="textSecondary">
               {filteredExpenses.length} of {expenses.length} transaction{expenses.length === 1 ? '' : 's'}
             </Typography>
