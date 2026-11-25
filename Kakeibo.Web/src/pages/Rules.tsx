@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle,
+  Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Paper, Stack, TextField, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
 } from '@mui/material'
@@ -10,6 +10,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import DownloadIcon from '@mui/icons-material/Download'
 import UploadIcon from '@mui/icons-material/Upload'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
 
 type Rule = {
@@ -23,11 +24,10 @@ type SortKey = 'pattern' | 'category' | 'createdAt'
 type SortDir = 'asc' | 'desc'
 
 export default function Rules() {
+  const toast = useToast()
   const [rules, setRules] = useState<Rule[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('pattern')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -40,7 +40,6 @@ export default function Rules() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const [ruleList, cats] = await Promise.all([
         apiFetch<Rule[]>('/api/rules'),
@@ -49,7 +48,7 @@ export default function Rules() {
       setRules(ruleList)
       setCategories(cats)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load rules')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load rules')
     } finally {
       setLoading(false)
     }
@@ -91,7 +90,7 @@ export default function Rules() {
 
   async function save() {
     if (!pattern.trim() || !category.trim()) {
-      setError('Pattern and category required.')
+      toast.error('Pattern and category required.')
       return
     }
     setSaving(true)
@@ -101,7 +100,7 @@ export default function Rules() {
           method: 'PUT',
           body: JSON.stringify({ pattern: pattern.trim(), category: category.trim() }),
         })
-        setMessage('Rule updated.')
+        toast.success('Rule updated.')
       } else {
         const result = await apiFetch<{ pattern: string; category: string; appliedTo: number }>(
           '/api/rules',
@@ -110,12 +109,12 @@ export default function Rules() {
             body: JSON.stringify({ pattern: pattern.trim(), category: category.trim(), applyToExisting: true }),
           },
         )
-        setMessage(`Rule saved. Applied to ${result.appliedTo} uncategorised transaction${result.appliedTo === 1 ? '' : 's'}.`)
+        toast.success(`Rule saved. Applied to ${result.appliedTo} uncategorised transaction${result.appliedTo === 1 ? '' : 's'}.`)
       }
       setDialogOpen(false)
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save rule')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to save rule')
     } finally {
       setSaving(false)
     }
@@ -124,10 +123,10 @@ export default function Rules() {
   async function remove(id: number) {
     try {
       await apiFetch(`/api/rules/${id}`, { method: 'DELETE' })
-      setMessage('Rule deleted.')
+      toast.success('Rule deleted.')
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to delete rule')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to delete rule')
     }
   }
 
@@ -143,9 +142,9 @@ export default function Rules() {
       a.download = `kakeibo-rules-${new Date().toISOString().slice(0, 10)}.json`
       document.body.appendChild(a); a.click(); document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      setMessage(`Exported ${bundle.rules.length} rule${bundle.rules.length === 1 ? '' : 's'}.`)
+      toast.success(`Exported ${bundle.rules.length} rule${bundle.rules.length === 1 ? '' : 's'}.`)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to export rules')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to export rules')
     }
   }
 
@@ -158,18 +157,18 @@ export default function Rules() {
       const parsed = JSON.parse(text)
       const importedRules = Array.isArray(parsed?.rules) ? parsed.rules : null
       if (!importedRules) {
-        setError('Invalid rules bundle: expected an object with a "rules" array.')
+        toast.error('Invalid rules bundle: expected an object with a "rules" array.')
         return
       }
       const result = await apiFetch<{ imported: number; skipped: number; applied: number }>(
         '/api/rules/import',
         { method: 'POST', body: JSON.stringify({ rules: importedRules, applyToExisting: true }) },
       )
-      setMessage(`Imported ${result.imported} rule${result.imported === 1 ? '' : 's'}, skipped ${result.skipped}, applied to ${result.applied} transaction${result.applied === 1 ? '' : 's'}.`)
+      toast.success(`Imported ${result.imported} rule${result.imported === 1 ? '' : 's'}, skipped ${result.skipped}, applied to ${result.applied} transaction${result.applied === 1 ? '' : 's'}.`)
       await load()
     } catch (err) {
-      if (err instanceof SyntaxError) setError('That file is not valid JSON.')
-      else setError(err instanceof ApiError ? err.message : 'Failed to import rules')
+      if (err instanceof SyntaxError) toast.error('That file is not valid JSON.')
+      else toast.error(err instanceof ApiError ? err.message : 'Failed to import rules')
     }
   }
 
@@ -183,8 +182,6 @@ export default function Rules() {
         Your categorisation rules. Patterns are case-insensitive substrings matched against each transaction's description. These override the built-in fallback rules.
       </Typography>
 
-      {message && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>

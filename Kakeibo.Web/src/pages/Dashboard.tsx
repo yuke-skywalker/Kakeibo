@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Autocomplete, Box, Checkbox, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Autocomplete, Box, Checkbox, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { PieChart } from '@mui/x-charts/PieChart'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from "../lib/toast"
 import { useAuth } from '../auth/AuthContext'
 import { loadPieCategoryFilter } from './Settings'
 import { DashboardSkeleton } from '../components/Skeletons'
@@ -44,13 +45,13 @@ function endOfMonth(d: Date) {
 export default function Dashboard() {
   const { user } = useAuth()
   const pieFilter = loadPieCategoryFilter(user?.email ?? null)
+  const toast = useToast()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set())
   const [budgets, setBudgets] = useState<CategoryInfo[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [categoriesInitialised, setCategoriesInitialised] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
 
   const now = new Date()
   const monthStart = startOfMonth(now)
@@ -58,7 +59,6 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const [exp, cats] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
@@ -68,7 +68,7 @@ export default function Dashboard() {
       setExcludedCategories(new Set(cats.filter(c => c.isExcludedFromReports).map(c => c.name.toLowerCase())))
       setBudgets(cats.filter(c => c.monthlyBudget != null && c.monthlyBudget > 0 && !c.isExcludedFromReports))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load data')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load data')
     } finally {
       setLoading(false)
     }
@@ -182,7 +182,6 @@ export default function Dashboard() {
     <div>
       <h1>Dashboard</h1>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 3, mb: 3 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} alignItems="center">
@@ -233,7 +232,7 @@ export default function Dashboard() {
             size="small"
             options={allChartCategories}
             value={selectedCategories}
-            onChange={(_, v) => setSelectedCategories(v)}
+            onChange={(_, v) => setSelectedCategories(v.length === 0 ? allChartCategories : v)}
             sx={{ minWidth: 280, maxWidth: 520 }}
             renderInput={(params) => <TextField {...params} label={`Categories (${selectedCategories.length}/${allChartCategories.length})`} />}
             renderOption={(props, option, { selected }) => {

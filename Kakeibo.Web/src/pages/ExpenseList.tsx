@@ -8,6 +8,7 @@ import {
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
 
 type Expense = {
@@ -27,11 +28,10 @@ type Expense = {
 }
 
 export default function Expenses() {
+  const toast = useToast()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
-  const [importMessage, setImportMessage] = useState<string | null>(null)
   const [recategorizing, setRecategorizing] = useState(false)
   const [categories, setCategories] = useState<string[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
@@ -44,7 +44,6 @@ export default function Expenses() {
 
   const loadExpenses = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const [data, cats] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
@@ -53,7 +52,7 @@ export default function Expenses() {
       setExpenses(data)
       setCategories(cats)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load expenses')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load expenses')
     } finally {
       setLoading(false)
     }
@@ -78,17 +77,15 @@ export default function Expenses() {
 
   const handleRecategorize = async () => {
     setRecategorizing(true)
-    setError(null)
-    setImportMessage(null)
-    try {
+        try {
       const result = await apiFetch<{ updated: number; total: number }>(
         '/api/expenses/recategorize',
         { method: 'POST' },
       )
-      setImportMessage(`Re-categorised ${result.updated} of ${result.total} transactions.`)
+      toast.success(`Re-categorised ${result.updated} of ${result.total} transactions.`)
       await loadExpenses()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to re-categorise')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to re-categorise')
     } finally {
       setRecategorizing(false)
     }
@@ -103,21 +100,19 @@ export default function Expenses() {
     formData.append('file', file)
 
     setUploading(true)
-    setImportMessage(null)
-    setError(null)
-    try {
+        try {
       const result = await apiFetch<{ imported: number; skipped: number }>(
         '/api/expenses/import',
         { method: 'POST', body: formData },
       )
-      setImportMessage(`Imported ${result.imported} transaction${result.imported === 1 ? '' : 's'}${result.skipped ? `, skipped ${result.skipped} duplicate${result.skipped === 1 ? '' : 's'}` : ''}.`)
+      toast.success(`Imported ${result.imported} transaction${result.imported === 1 ? '' : 's'}${result.skipped ? `, skipped ${result.skipped} duplicate${result.skipped === 1 ? '' : 's'}` : ''}.`)
       await loadExpenses()
     } catch (err) {
       if (err instanceof ApiError) {
         const bodyErr = typeof err.body === 'object' && err.body && 'error' in err.body ? (err.body as { error: string }).error : null
-        setError(bodyErr ?? err.message)
+        toast.error(bodyErr ?? err.message)
       } else {
-        setError('Failed to upload file')
+        toast.error('Failed to upload file')
       }
     } finally {
       setUploading(false)
@@ -185,7 +180,7 @@ export default function Expenses() {
       setEditingExpense(null)
       await loadExpenses()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to update expense')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update expense')
     } finally {
       setEditSaving(false)
     }
@@ -219,9 +214,6 @@ export default function Expenses() {
           Upload an ANZ transaction export (.xlsx).
         </Typography>
       </Stack>
-
-      {importMessage && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setImportMessage(null)}>{importMessage}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       {loading ? (
         <TablePageSkeleton />

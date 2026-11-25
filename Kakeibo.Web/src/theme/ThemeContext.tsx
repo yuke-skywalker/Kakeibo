@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
+import { SnackbarProvider } from 'notistack'
 import { createAppTheme, type ThemeMode } from '../theme'
 
 type Mode = ThemeMode | 'system'
@@ -60,7 +61,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     <ThemeContext.Provider value={value}>
       <MuiThemeProvider theme={theme}>
         <CssBaseline />
-        {children}
+        <SnackbarProvider
+          maxSnack={3}
+          autoHideDuration={3500}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          preventDuplicate
+        >
+          {children}
+        </SnackbarProvider>
       </MuiThemeProvider>
     </ThemeContext.Provider>
   )

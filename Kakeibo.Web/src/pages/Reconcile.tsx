@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   Paper, Stack, TextField, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from '@mui/material'
@@ -10,6 +10,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import AddIcon from '@mui/icons-material/Add'
 import { apiFetch, ApiError } from '../lib/api'
 import { ReconcileSkeleton } from '../components/Skeletons'
+import { useToast } from '../lib/toast'
 
 type Expense = {
   id: number
@@ -63,8 +64,7 @@ export default function Reconcile() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [rules, setRules] = useState<Rule[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const toast = useToast()
   const [groups, setGroups] = useState<Group[]>([])
   const [search, setSearch] = useState('')
   const [recategorizing, setRecategorizing] = useState(false)
@@ -76,7 +76,7 @@ export default function Reconcile() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
+    
     try {
       const [exp, ruleList, cats] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
@@ -87,7 +87,7 @@ export default function Reconcile() {
       setRules(ruleList)
       setCategories(cats)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load')
     } finally {
       setLoading(false)
     }
@@ -119,12 +119,12 @@ export default function Reconcile() {
   async function saveGroup(index: number) {
     const g = groups[index]
     if (!g.patternInput.trim() || !g.categoryInput.trim()) {
-      setError('Both pattern and category are required.')
+      toast.error('Both pattern and category are required.')
       return
     }
 
     setGroups(prev => prev.map((x, i) => i === index ? { ...x, saving: true } : x))
-    setError(null)
+    
 
     try {
       const result = await apiFetch<{ id: number; pattern: string; category: string; appliedTo: number }>(
@@ -138,10 +138,10 @@ export default function Reconcile() {
           }),
         },
       )
-      setMessage(`Rule "${result.pattern}" → ${result.category} saved. Applied to ${result.appliedTo} transaction${result.appliedTo === 1 ? '' : 's'}.`)
+      toast.success(`Rule "${result.pattern}" → ${result.category} saved. Applied to ${result.appliedTo} transaction${result.appliedTo === 1 ? '' : 's'}.`)
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save rule')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to save rule')
     } finally {
       setGroups(prev => prev.map((x, i) => i === index ? { ...x, saving: false } : x))
     }
@@ -155,7 +155,7 @@ export default function Reconcile() {
 
   async function saveAdd() {
     if (!newPattern.trim() || !newCategory.trim()) {
-      setError('Pattern and category required.')
+      toast.error('Pattern and category required.')
       return
     }
     setAddSaving(true)
@@ -171,11 +171,11 @@ export default function Reconcile() {
           }),
         },
       )
-      setMessage(`Rule "${result.pattern}" → ${result.category} saved. Applied to ${result.appliedTo} uncategorised transaction${result.appliedTo === 1 ? '' : 's'}.`)
+      toast.success(`Rule "${result.pattern}" → ${result.category} saved. Applied to ${result.appliedTo} uncategorised transaction${result.appliedTo === 1 ? '' : 's'}.`)
       setAddingRule(false)
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save rule')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to save rule')
     } finally {
       setAddSaving(false)
     }
@@ -183,17 +183,17 @@ export default function Reconcile() {
 
   async function recategorize() {
     setRecategorizing(true)
-    setError(null)
-    setMessage(null)
+    
+    
     try {
       const result = await apiFetch<{ updated: number; total: number }>(
         '/api/expenses/recategorize',
         { method: 'POST' },
       )
-      setMessage(`Re-categorised ${result.updated} of ${result.total} transactions.`)
+      toast.success(`Re-categorised ${result.updated} of ${result.total} transactions.`)
       await load()
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to re-categorise')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to re-categorise')
     } finally {
       setRecategorizing(false)
     }
@@ -211,9 +211,6 @@ export default function Reconcile() {
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         Teach Kakeibo how to categorise your merchants. Patterns are case-insensitive substrings of the transaction description. Each rule is applied to all matching uncategorised transactions and used for future imports.
       </Typography>
-
-      {message && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
         <Stack direction="row" alignItems="center" spacing={2}>

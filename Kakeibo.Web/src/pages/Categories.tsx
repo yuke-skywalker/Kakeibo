@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Chip, Paper, Stack, Switch, TextField, Tooltip, Typography,
+  Chip, Paper, Stack, Switch, TextField, Tooltip, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
 } from '@mui/material'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
 
 type CategoryInfo = {
@@ -22,22 +23,20 @@ type SortKey = 'name' | 'count' | 'total'
 const nzd = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' })
 
 export default function Categories() {
+  const toast = useToast()
   const [categories, setCategories] = useState<CategoryInfo[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('total')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const data = await apiFetch<CategoryInfo[]>('/api/categories/stats')
       setCategories(data)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load categories')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load categories')
     } finally {
       setLoading(false)
     }
@@ -52,11 +51,11 @@ export default function Categories() {
         method: 'PUT',
         body: JSON.stringify({ isExcludedFromReports: !cat.isExcludedFromReports }),
       })
-      setMessage(`"${cat.name}" ${!cat.isExcludedFromReports ? 'hidden from' : 'shown in'} reports.`)
+      toast.success(`"${cat.name}" ${!cat.isExcludedFromReports ? 'hidden from' : 'shown in'} reports.`)
     } catch (err) {
       // Revert on failure
       setCategories(prev => prev.map(c => c.name === cat.name ? { ...c, isExcludedFromReports: cat.isExcludedFromReports } : c))
-      setError(err instanceof ApiError ? err.message : 'Failed to update category')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update category')
     }
   }
 
@@ -72,7 +71,7 @@ export default function Categories() {
       })
     } catch (err) {
       setCategories(prev => prev.map(c => c.name === cat.name ? { ...c, monthlyBudget: cat.monthlyBudget } : c))
-      setError(err instanceof ApiError ? err.message : 'Failed to update budget')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update budget')
     }
   }
 
@@ -104,8 +103,6 @@ export default function Categories() {
         Every category you've used across your expenses, rules, and built-in defaults. Toggle <em>Hide from reports</em> to exclude a whole category (useful for transfers, big one-offs, loan repayments).
       </Typography>
 
-      {message && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>

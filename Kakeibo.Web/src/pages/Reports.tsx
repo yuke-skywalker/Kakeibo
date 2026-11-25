@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, IconButton, Paper, Stack, Typography,
+  Box, Button, IconButton, Paper, Stack, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from '../lib/toast'
 import { ReportsSkeleton } from '../components/Skeletons'
 
 type Expense = {
@@ -35,12 +36,11 @@ export default function Reports() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const toast = useToast()
   const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()))
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const [data, cats] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
@@ -49,7 +49,7 @@ export default function Reports() {
       setExpenses(data)
       setExcludedCategories(new Set(cats.filter(c => c.isExcludedFromReports).map(c => c.name.toLowerCase())))
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load expenses')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load expenses')
     } finally {
       setLoading(false)
     }
@@ -124,7 +124,6 @@ export default function Reports() {
     <div>
       <h1>Reports</h1>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
         <Stack direction="row" alignItems="center" spacing={1}>

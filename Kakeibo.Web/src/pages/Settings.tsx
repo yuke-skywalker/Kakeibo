@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, Checkbox, Chip, Divider, Paper, Skeleton, Stack, TextField,
+  Autocomplete, Box, Button, Checkbox, Chip, Divider, Paper, Skeleton, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { apiFetch, ApiError } from '../lib/api'
+import { useToast } from "../lib/toast"
 import { useAuth } from '../auth/AuthContext'
 import { useAppTheme } from '../theme/ThemeContext'
 import LightModeIcon from '@mui/icons-material/LightModeOutlined'
@@ -41,10 +42,9 @@ export default function Settings() {
   const { mode, setMode } = useAppTheme()
   const userKey = user?.email ?? null
 
+  const toast = useToast()
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
 
   const [pieSelection, setPieSelection] = useState<string[]>([])
   const [pieEnabled, setPieEnabled] = useState<boolean>(false)
@@ -60,7 +60,6 @@ export default function Settings() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    setError(null)
     try {
       const cats = await apiFetch<CategoryInfo[]>('/api/categories/stats')
       const available = cats.filter(c => !c.isExcludedFromReports).map(c => c.name).sort()
@@ -74,7 +73,7 @@ export default function Settings() {
         setPieSelection(saved.filter(c => available.includes(c)))
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load settings')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to load settings')
     } finally {
       setLoading(false)
     }
@@ -92,33 +91,33 @@ export default function Settings() {
     || lastName.trim() !== (user?.lastName ?? '').trim()
 
   async function saveName() {
-    if (!firstName.trim() && !lastName.trim()) { setError('At least one name required.'); return }
-    setSavingName(true); setError(null)
+    if (!firstName.trim() && !lastName.trim()) { toast.error('At least one name required.'); return }
+    setSavingName(true)
     try {
       await apiFetch('/api/auth/profile', {
         method: 'PUT',
         body: JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim() }),
       })
       await refreshUser()
-      setMessage('Name updated.')
+      toast.success('Name updated.')
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to update name')
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update name')
     } finally {
       setSavingName(false)
     }
   }
 
   async function savePassword() {
-    if (!currentPassword || !newPassword) { setError('Current and new password required.'); return }
-    if (newPassword.length < 8) { setError('New password must be at least 8 characters.'); return }
-    if (newPassword !== confirmPassword) { setError('New password confirmation does not match.'); return }
-    setSavingPassword(true); setError(null)
+    if (!currentPassword || !newPassword) { toast.error('Current and new password required.'); return }
+    if (newPassword.length < 8) { toast.error('New password must be at least 8 characters.'); return }
+    if (newPassword !== confirmPassword) { toast.error('New password confirmation does not match.'); return }
+    setSavingPassword(true)
     try {
       await apiFetch('/api/auth/change-password', {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       })
-      setMessage('Password changed.')
+      toast.success('Password changed.')
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
     } catch (err) {
       if (err instanceof ApiError) {
@@ -126,9 +125,9 @@ export default function Settings() {
         const detail = Array.isArray(body)
           ? (body as Array<{ description?: string }>).map(b => b.description).filter(Boolean).join(' ')
           : null
-        setError(detail || err.message)
+        toast.error(detail || err.message)
       } else {
-        setError('Failed to change password')
+        toast.error('Failed to change password')
       }
     } finally {
       setSavingPassword(false)
@@ -146,7 +145,7 @@ export default function Settings() {
     } else {
       savePieCategoryFilter(userKey, pieSelection)
     }
-    setMessage('Settings saved.')
+    toast.success('Settings saved.')
   }
 
   if (loading) return (
@@ -166,8 +165,6 @@ export default function Settings() {
     <div>
       <Box sx={{ maxWidth: 640, mx: 'auto' }}>
         <h1>Settings</h1>
-        {message && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setMessage(null)}>{message}</Alert>}
-        {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       </Box>
 
       <Paper variant="outlined" sx={{ p: 3, mb: 3, maxWidth: 640, mx: 'auto' }}>
