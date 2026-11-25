@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Autocomplete, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Paper, Stack, TextField, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
 } from '@mui/material'
@@ -10,6 +10,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import DownloadIcon from '@mui/icons-material/Download'
 import UploadIcon from '@mui/icons-material/Upload'
 import { apiFetch, ApiError } from '../lib/api'
+import { TablePageSkeleton } from '../components/Skeletons'
 
 type Rule = {
   id: number
@@ -172,7 +173,8 @@ export default function Rules() {
     }
   }
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return <TablePageSkeleton />
+
 
   return (
     <div>

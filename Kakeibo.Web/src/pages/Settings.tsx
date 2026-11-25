@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Divider, Paper, Stack, TextField,
+  Alert, Autocomplete, Box, Button, Checkbox, Chip, Divider, Paper, Skeleton, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
@@ -149,7 +149,18 @@ export default function Settings() {
     setMessage('Settings saved.')
   }
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return (
+    <Box sx={{ maxWidth: 640, mx: 'auto' }}>
+      <Skeleton variant="text" width={160} height={36} sx={{ mb: 2 }} />
+      {Array.from({ length: 3 }).map((_, i) => (
+        <Paper key={i} variant="outlined" sx={{ p: 3, mb: 3 }}>
+          <Skeleton variant="text" width={180} height={28} />
+          <Skeleton variant="rounded" height={44} sx={{ mt: 2, mb: 1 }} />
+          <Skeleton variant="rounded" height={44} />
+        </Paper>
+      ))}
+    </Box>
+  )
 
   return (
     <div>

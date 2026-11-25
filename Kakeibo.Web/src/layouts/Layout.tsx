@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
-  Avatar, Divider, IconButton, Menu, MenuItem, ListItemIcon, ListItemText,
+  Avatar, Box, Divider, IconButton, Menu, MenuItem, ListItemIcon, ListItemText,
 } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined'
 import ReceiptIcon from '@mui/icons-material/ReceiptLongOutlined'
@@ -89,14 +89,22 @@ export default function Layout({ children }: { children: ReactNode }) {
             <IconButton
               onClick={e => setAnchorEl(e.currentTarget)}
               aria-label="Account menu"
-              sx={{ alignSelf: 'stretch', p: 1, borderRadius: 2, gap: 1, justifyContent: 'flex-start', '&:hover': { backgroundColor: '#f3f4f6' } }}
+              sx={{
+                alignSelf: 'stretch',
+                p: 1,
+                borderRadius: 2,
+                gap: 1,
+                justifyContent: 'flex-start',
+                color: 'text.primary',
+                '&:hover': { backgroundColor: 'var(--sidebar-hover)' },
+              }}
             >
-              <Avatar sx={{ width: 32, height: 32, bgcolor: '#2563eb', fontSize: 14 }}>
+              <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 14 }}>
                 {initialsFor(user)}
               </Avatar>
-              <span style={{ fontSize: 14, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Box component="span" sx={{ fontSize: 14, color: 'text.primary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {user?.displayName || user?.email || 'Account'}
-              </span>
+              </Box>
             </IconButton>
             <Menu
               anchorEl={anchorEl}

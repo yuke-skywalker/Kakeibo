@@ -8,6 +8,7 @@ import {
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { apiFetch, ApiError } from '../lib/api'
+import { TablePageSkeleton } from '../components/Skeletons'
 
 type Expense = {
   id: number
@@ -223,7 +224,7 @@ export default function Expenses() {
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
 
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+        <TablePageSkeleton />
       ) : (
         <>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>

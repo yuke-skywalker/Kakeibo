@@ -9,6 +9,7 @@ import SaveIcon from '@mui/icons-material/Save'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import AddIcon from '@mui/icons-material/Add'
 import { apiFetch, ApiError } from '../lib/api'
+import { ReconcileSkeleton } from '../components/Skeletons'
 
 type Expense = {
   id: number
@@ -202,7 +203,7 @@ export default function Reconcile() {
     setGroups(prev => prev.map((g, i) => i === index ? { ...g, ...patch } : g))
   }
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return <ReconcileSkeleton />
 
   return (
     <div>

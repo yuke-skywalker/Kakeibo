@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Chip, CircularProgress, Paper, Stack, Switch, TextField, Tooltip, Typography,
+  Alert, Chip, Paper, Stack, Switch, TextField, Tooltip, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
 } from '@mui/material'
 import { apiFetch, ApiError } from '../lib/api'
+import { TablePageSkeleton } from '../components/Skeletons'
 
 type CategoryInfo = {
   name: string
@@ -93,7 +94,8 @@ export default function Categories() {
     else { setSortKey(key); setSortDir(key === 'name' ? 'asc' : 'desc') }
   }
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return <TablePageSkeleton />
+
 
   return (
     <div>

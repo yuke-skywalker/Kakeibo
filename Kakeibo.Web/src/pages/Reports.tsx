@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, Typography,
+  Alert, Box, Button, IconButton, Paper, Stack, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { apiFetch, ApiError } from '../lib/api'
+import { ReportsSkeleton } from '../components/Skeletons'
 
 type Expense = {
   id: number
@@ -117,7 +118,7 @@ export default function Reports() {
   function nextMonth() { setMonthDate(d => new Date(d.getFullYear(), d.getMonth() + 1, 1)) }
   function thisMonth() { setMonthDate(startOfMonth(new Date())) }
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return <ReportsSkeleton />
 
   return (
     <div>

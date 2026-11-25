@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Autocomplete, Box, Checkbox, Chip, CircularProgress, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Autocomplete, Box, Checkbox, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { PieChart } from '@mui/x-charts/PieChart'
@@ -7,6 +7,7 @@ import { BarChart } from '@mui/x-charts/BarChart'
 import { apiFetch, ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { loadPieCategoryFilter } from './Settings'
+import { DashboardSkeleton } from '../components/Skeletons'
 
 type Expense = {
   id: number
@@ -175,7 +176,7 @@ export default function Dashboard() {
 
   const monthLabel = now.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' })
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>
+  if (loading) return <DashboardSkeleton />
 
   return (
     <div>
