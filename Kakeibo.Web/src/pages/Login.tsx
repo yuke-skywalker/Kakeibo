@@ -1,5 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment,
+  Paper, Stack, TextField, Typography,
+} from '@mui/material'
+import Visibility from '@mui/icons-material/Visibility'
+import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 
@@ -33,7 +39,6 @@ export default function Login() {
     setLoading(true)
     try {
       await login(email.trim(), password, remember)
-      // Redirect handled by RedirectIfAuthed wrapper watching auth state.
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setError('Invalid email or password.')
@@ -46,63 +51,71 @@ export default function Login() {
   }
 
   return (
-    <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '70vh', padding: 16}}>
-      <form onSubmit={handleSubmit} style={{width: 360, maxWidth: '90%', border: '1px solid #e5e7eb', borderRadius: 8, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.04)'}}>
-        <h1 style={{margin: 0, marginBottom: 8, fontSize: 20}}>Sign in to Kakeibo</h1>
-        <p style={{marginTop: 0, marginBottom: 16, color: '#6b7280'}}>Enter your account details</p>
+    <Box sx={{ display: 'flex', justifyContent: 'center', pt: '15vh', px: 2, pb: 2 }}>
+      <Paper variant="outlined" sx={{ p: 4, width: '100%', maxWidth: 420 }}>
+        <Typography variant="h5" sx={{ mb: 0.5 }}>Sign in to Kakeibo</Typography>
+        <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>Enter your account details.</Typography>
 
-        {error && <div role="alert" style={{background:'#fdecea', color:'#b91c1c', padding:8, borderRadius:4, marginBottom:12}}>{error}</div>}
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-        <label style={{display: 'block', marginBottom: 8}}>
-          <span style={{display:'block', fontSize:13, marginBottom:6}}>Email</span>
-          <input
-            ref={emailRef}
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            required
-            placeholder="you@domain.com"
-            style={{width:'100%', padding:'8px 10px', borderRadius:6, border:'1px solid #d1d5db'}}
-          />
-        </label>
-
-        <label style={{display: 'block', marginBottom: 8}}>
-          <span style={{display:'block', fontSize:13, marginBottom:6}}>Password</span>
-          <div style={{display:'flex', alignItems:'center', gap:8}}>
-            <input
+        <Box component="form" onSubmit={handleSubmit}>
+          <Stack spacing={2}>
+            <TextField
+              inputRef={emailRef}
+              label="Email"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              fullWidth
+            />
+            <TextField
+              label="Password"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              placeholder="••••••••"
-              style={{flex:1, padding:'8px 10px', borderRadius:6, border:'1px solid #d1d5db'}}
+              autoComplete="current-password"
+              fullWidth
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        onClick={() => setShowPassword(v => !v)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword(v => !v)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              style={{background:'transparent', border:'none', cursor:'pointer', color:'#374151'}}
+            <FormControlLabel
+              control={<Checkbox size="small" checked={remember} onChange={e => setRemember(e.target.checked)} />}
+              label={<Typography variant="body2">Remember me</Typography>}
+            />
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              disabled={loading}
+              sx={{ textTransform: 'none' }}
             >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
-        </label>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </Stack>
+        </Box>
 
-        <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8, marginBottom:16}}>
-          <label style={{display:'flex', alignItems:'center', gap:8, fontSize:14}}>
-            <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
-            Remember me
-          </label>
-        </div>
-
-        <button type="submit" disabled={loading} style={{width:'100%', padding:'10px 12px', borderRadius:6, background:'#2563eb', color:'#fff', border:'none', fontWeight:600, cursor: loading ? 'default' : 'pointer'}}>
-          {loading ? 'Signing in…' : 'Sign in'}
-        </button>
-
-        <div style={{textAlign:'center', marginTop:12, fontSize:13, color:'#6b7280'}}>
-          Don't have an account? <Link to="/register" style={{color:'#2563eb'}}>Create one</Link>
-        </div>
-      </form>
-    </div>
+        <Divider sx={{ mt: 3, mb: 2 }} />
+        <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>
+          Don't have an account?{' '}
+          <Link to="/register" style={{ color: '#2563eb', textDecoration: 'none' }}>Create one</Link>
+        </Typography>
+      </Paper>
+    </Box>
   )
 }

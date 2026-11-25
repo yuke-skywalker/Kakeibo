@@ -5,6 +5,8 @@ import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { PieChart } from '@mui/x-charts/PieChart'
 import { BarChart } from '@mui/x-charts/BarChart'
 import { apiFetch, ApiError } from '../lib/api'
+import { useAuth } from '../auth/AuthContext'
+import { loadPieCategoryFilter } from './Settings'
 
 type Expense = {
   id: number
@@ -39,6 +41,8 @@ function endOfMonth(d: Date) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth()
+  const pieFilter = loadPieCategoryFilter(user?.email ?? null)
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set())
   const [budgets, setBudgets] = useState<CategoryInfo[]>([])
@@ -143,20 +147,22 @@ export default function Dashboard() {
   const biggestMonthIndex = monthlyTotals.length === 0 ? -1 : monthlyTotals.indexOf(Math.max(...monthlyTotals))
 
   const breakdown = useMemo(() => {
+    const allowList = pieFilter ? new Set(pieFilter.map(c => c.toLowerCase())) : null
     const map = new Map<string, number>()
     for (const e of expenses) {
       if (e.isExcludedFromReports) continue
       if (excludedCategories.has((e.category ?? '').toLowerCase())) continue
       const d = new Date(e.date)
       if (d < monthStart || d > monthEnd) continue
-      if (e.amount >= 0) continue // spending only
+      if (e.amount >= 0) continue
       const cat = e.category || 'Uncategorized'
+      if (allowList && !allowList.has(cat.toLowerCase())) continue
       map.set(cat, (map.get(cat) ?? 0) + Math.abs(e.amount))
     }
     return [...map.entries()]
       .map(([category, total]) => ({ category, total }))
       .sort((a, b) => b.total - a.total)
-  }, [expenses, excludedCategories, monthStart, monthEnd])
+  }, [expenses, excludedCategories, monthStart, monthEnd, pieFilter])
 
   const total = breakdown.reduce((sum, b) => sum + b.total, 0)
 

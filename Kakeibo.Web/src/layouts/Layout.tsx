@@ -1,10 +1,58 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import {
+  Avatar, Divider, IconButton, Menu, MenuItem, ListItemIcon, ListItemText,
+} from '@mui/material'
+import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined'
+import ReceiptIcon from '@mui/icons-material/ReceiptLongOutlined'
+import TuneIcon from '@mui/icons-material/TuneOutlined'
+import RuleIcon from '@mui/icons-material/RuleOutlined'
+import CategoryIcon from '@mui/icons-material/CategoryOutlined'
+import BarChartIcon from '@mui/icons-material/BarChartOutlined'
+import SettingsIcon from '@mui/icons-material/SettingsOutlined'
+import LogoutIcon from '@mui/icons-material/Logout'
 import { useAuth } from '../auth/AuthContext'
 
+function initialsFor(user: { firstName?: string | null; lastName?: string | null; displayName?: string; email?: string } | null): string {
+  if (!user) return '?'
+  const first = (user.firstName ?? '').trim()
+  const last = (user.lastName ?? '').trim()
+  if (first || last) return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase() || '?'
+  const name = (user.displayName ?? '').trim()
+  if (name) {
+    const parts = name.split(/\s+/).filter(Boolean)
+    return (parts[0][0] + (parts[1]?.[0] ?? '')).toUpperCase()
+  }
+  const email = (user.email ?? '').trim()
+  return email[0]?.toUpperCase() ?? '?'
+}
+
+const navItems: { to: string; label: string; icon: React.ReactNode; end?: boolean }[] = [
+  { to: '/', label: 'Dashboard', icon: <DashboardIcon fontSize="small" />, end: true },
+  { to: '/expenses', label: 'Expenses', icon: <ReceiptIcon fontSize="small" /> },
+  { to: '/reconcile', label: 'Reconcile', icon: <TuneIcon fontSize="small" /> },
+  { to: '/rules', label: 'Rules', icon: <RuleIcon fontSize="small" /> },
+  { to: '/categories', label: 'Categories', icon: <CategoryIcon fontSize="small" /> },
+  { to: '/reports', label: 'Reports', icon: <BarChartIcon fontSize="small" /> },
+  { to: '/settings', label: 'Settings', icon: <SettingsIcon fontSize="small" /> },
+]
+
+const linkBase: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  padding: '8px 12px',
+  borderRadius: 8,
+  textDecoration: 'none',
+  fontSize: 14,
+  color: '#4b5563',
+  transition: 'background-color 120ms, color 120ms',
+}
+
 export default function Layout({ children }: { children: ReactNode }) {
-  const { isAuthenticated, signout } = useAuth()
+  const { isAuthenticated, signout, user } = useAuth()
   const navigate = useNavigate()
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
 
   function handleSignout() {
     signout()
@@ -12,29 +60,68 @@ export default function Layout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      <aside style={{ width: 240, padding: '1rem', borderRight: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column' }}>
-        <div className="logo" style={{ fontWeight: 700, marginBottom: '1rem' }}>Kakeibo</div>
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1 }}>
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/expenses">Expenses</NavLink>
-          <NavLink to="/reconcile">Reconcile</NavLink>
-          <NavLink to="/rules">Rules</NavLink>
-          <NavLink to="/categories">Categories</NavLink>
-          <NavLink to="/reports">Reports</NavLink>
+    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+      <style>{`
+        .kakeibo-nav a { outline: none; }
+        .kakeibo-nav a:focus-visible { box-shadow: 0 0 0 2px #93c5fd; }
+        .kakeibo-nav a:hover { background-color: #f3f4f6; color: #111827; }
+        .kakeibo-nav a.active { background-color: #eef2ff; color: #2563eb; font-weight: 500; }
+      `}</style>
+      <aside style={{ width: 240, padding: '1rem', display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 0 }}>
+        <div className="logo" style={{ fontWeight: 700, fontSize: 18, marginBottom: '1.25rem', padding: '0 12px' }}>Kakeibo</div>
+        <nav className="kakeibo-nav" style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, overflowY: 'auto', minHeight: 0 }}>
+          {navItems.map(item => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              style={linkBase}
+              className={({ isActive }) => isActive ? 'active' : ''}
+            >
+              <span style={{ display: 'flex', alignItems: 'center' }}>{item.icon}</span>
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
         {isAuthenticated && (
-          <button
-            onClick={handleSignout}
-            style={{ background: 'transparent', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', marginTop: 12, color: '#374151' }}
-          >
-            Sign out
-          </button>
+          <>
+            <Divider sx={{ my: 1 }} />
+            <IconButton
+              onClick={e => setAnchorEl(e.currentTarget)}
+              aria-label="Account menu"
+              sx={{ alignSelf: 'stretch', p: 1, borderRadius: 2, gap: 1, justifyContent: 'flex-start', '&:hover': { backgroundColor: '#f3f4f6' } }}
+            >
+              <Avatar sx={{ width: 32, height: 32, bgcolor: '#2563eb', fontSize: 14 }}>
+                {initialsFor(user)}
+              </Avatar>
+              <span style={{ fontSize: 14, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {user?.displayName || user?.email || 'Account'}
+              </span>
+            </IconButton>
+            <Menu
+              anchorEl={anchorEl}
+              open={Boolean(anchorEl)}
+              onClose={() => setAnchorEl(null)}
+              anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+            >
+              <MenuItem onClick={() => { setAnchorEl(null); navigate('/settings') }}>
+                <ListItemIcon><SettingsIcon fontSize="small" /></ListItemIcon>
+                <ListItemText primary="Settings" />
+              </MenuItem>
+              <MenuItem onClick={() => { setAnchorEl(null); handleSignout() }}>
+                <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
+                <ListItemText primary="Sign out" />
+              </MenuItem>
+            </Menu>
+          </>
         )}
       </aside>
 
-      <main style={{ flex: 1, padding: '1rem', maxWidth: '1080px', margin: '0 auto' }}>
-        {children}
+      <main style={{ flex: 1, padding: '1rem', overflowY: 'auto' }}>
+        <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
+          {children}
+        </div>
       </main>
     </div>
   )

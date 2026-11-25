@@ -10,6 +10,7 @@ import Rules from './pages/Rules'
 import Reports from './pages/Reports'
 import Categories from './pages/Categories'
 import Dashboard from './pages/Dashboard'
+import Settings from './pages/Settings'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import ProtectedRoute from './auth/ProtectedRoute'
 
@@ -43,6 +44,7 @@ function App() {
             <Route path="/rules" element={<ProtectedRoute><Rules /></ProtectedRoute>} />
             <Route path="/categories" element={<ProtectedRoute><Categories /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AppShell>

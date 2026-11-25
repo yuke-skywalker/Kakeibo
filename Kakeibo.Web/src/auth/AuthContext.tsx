@@ -3,12 +3,16 @@ import { apiFetch } from '../lib/api'
 
 type AuthResponse = { accessToken: string; expiresAt: string }
 
+type UserInfo = { email: string; displayName: string; firstName?: string | null; lastName?: string | null }
+
 type AuthContextValue = {
   token: string | null
+  user: UserInfo | null
   isAuthenticated: boolean
   login: (email: string, password: string, remember: boolean) => Promise<void>
-  register: (email: string, password: string, displayName: string) => Promise<void>
+  register: (email: string, password: string, firstName: string, lastName: string) => Promise<void>
   signout: () => void
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -31,10 +35,11 @@ function clearToken() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => readStoredToken())
+  const [user, setUser] = useState<UserInfo | null>(null)
 
   useEffect(() => {
     const onStorage = () => setToken(readStoredToken())
-    const onSignout = () => setToken(null)
+    const onSignout = () => { setToken(null); setUser(null) }
     window.addEventListener('storage', onStorage)
     window.addEventListener('kakeibo:signout', onSignout)
     return () => {
@@ -43,8 +48,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!token) { setUser(null); return }
+    apiFetch<UserInfo>('/api/auth/me')
+      .then(setUser)
+      .catch(() => setUser(null))
+  }, [token])
+
   const value = useMemo<AuthContextValue>(() => ({
     token,
+    user,
     isAuthenticated: !!token,
     login: async (email, password, remember) => {
       const res = await apiFetch<AuthResponse>('/api/auth/login', {
@@ -54,10 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       storeToken(res.accessToken, remember)
       setToken(res.accessToken)
     },
-    register: async (email, password, displayName) => {
+    register: async (email, password, firstName, lastName) => {
       const res = await apiFetch<AuthResponse>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password, displayName }),
+        body: JSON.stringify({ email, password, firstName, lastName }),
       })
       storeToken(res.accessToken, true)
       setToken(res.accessToken)
@@ -65,8 +78,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signout: () => {
       clearToken()
       setToken(null)
+      setUser(null)
     },
-  }), [token])
+    refreshUser: async () => {
+      try {
+        const u = await apiFetch<UserInfo>('/api/auth/me')
+        setUser(u)
+      } catch {
+        setUser(null)
+      }
+    },
+  }), [token, user])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

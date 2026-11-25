@@ -1,25 +1,29 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  Alert, Box, Button, Divider, Paper, Stack, TextField, Typography,
+} from '@mui/material'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../lib/api'
 
 export default function Register() {
   const { register } = useAuth()
-  const emailRef = useRef<HTMLInputElement | null>(null)
+  const firstNameRef = useRef<HTMLInputElement | null>(null)
 
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
-  const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => { emailRef.current?.focus() }, [])
+  useEffect(() => { firstNameRef.current?.focus() }, [])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!email || !password || !displayName) {
-      setError('Please fill in every field.')
+    if (!firstName.trim() || !email || !password) {
+      setError('Please fill in first name, email, and password.')
       return
     }
     if (password.length < 8) {
@@ -29,11 +33,12 @@ export default function Register() {
 
     setLoading(true)
     try {
-      await register(email.trim(), password, displayName.trim())
-      // Redirect handled by RedirectIfAuthed wrapper watching auth state.
+      await register(email.trim(), password, firstName.trim(), lastName.trim())
     } catch (err) {
       if (err instanceof ApiError) {
-        const errors = Array.isArray(err.body) ? (err.body as Array<{ description?: string }>).map(e => e.description).filter(Boolean).join(' ') : null
+        const errors = Array.isArray(err.body)
+          ? (err.body as Array<{ description?: string }>).map(e => e.description).filter(Boolean).join(' ')
+          : null
         setError(errors || err.message)
       } else {
         setError(err instanceof Error ? err.message : 'Registration failed')
@@ -44,59 +49,70 @@ export default function Register() {
   }
 
   return (
-    <div style={{display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '70vh', padding: 16}}>
-      <form onSubmit={handleSubmit} style={{width: 360, maxWidth: '90%', border: '1px solid #e5e7eb', borderRadius: 8, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.04)'}}>
-        <h1 style={{margin: 0, marginBottom: 8, fontSize: 20}}>Create your Kakeibo account</h1>
-        <p style={{marginTop: 0, marginBottom: 16, color: '#6b7280'}}>Takes 10 seconds.</p>
+    <Box sx={{ display: 'flex', justifyContent: 'center', pt: '15vh', px: 2, pb: 2 }}>
+      <Paper variant="outlined" sx={{ p: 4, width: '100%', maxWidth: 420 }}>
+        <Typography variant="h5" sx={{ mb: 0.5 }}>Create your Kakeibo account</Typography>
+        <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>Takes 10 seconds.</Typography>
 
-        {error && <div role="alert" style={{background:'#fdecea', color:'#b91c1c', padding:8, borderRadius:4, marginBottom:12}}>{error}</div>}
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-        <label style={{display: 'block', marginBottom: 8}}>
-          <span style={{display:'block', fontSize:13, marginBottom:6}}>Email</span>
-          <input
-            ref={emailRef}
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            required
-            placeholder="you@domain.com"
-            style={{width:'100%', padding:'8px 10px', borderRadius:6, border:'1px solid #d1d5db'}}
-          />
-        </label>
+        <Box component="form" onSubmit={handleSubmit}>
+          <Stack spacing={2}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <TextField
+                inputRef={firstNameRef}
+                label="First name"
+                value={firstName}
+                onChange={e => setFirstName(e.target.value)}
+                required
+                autoComplete="given-name"
+                fullWidth
+              />
+              <TextField
+                label="Last name"
+                value={lastName}
+                onChange={e => setLastName(e.target.value)}
+                autoComplete="family-name"
+                fullWidth
+              />
+            </Stack>
+            <TextField
+              label="Email"
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              fullWidth
+            />
+            <TextField
+              label="Password"
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+              helperText="At least 8 characters."
+              autoComplete="new-password"
+              fullWidth
+            />
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              disabled={loading}
+              sx={{ textTransform: 'none', mt: 1 }}
+            >
+              {loading ? 'Creating account…' : 'Create account'}
+            </Button>
+          </Stack>
+        </Box>
 
-        <label style={{display: 'block', marginBottom: 8}}>
-          <span style={{display:'block', fontSize:13, marginBottom:6}}>Display name</span>
-          <input
-            type="text"
-            value={displayName}
-            onChange={e => setDisplayName(e.target.value)}
-            required
-            placeholder="How we should greet you"
-            style={{width:'100%', padding:'8px 10px', borderRadius:6, border:'1px solid #d1d5db'}}
-          />
-        </label>
-
-        <label style={{display: 'block', marginBottom: 16}}>
-          <span style={{display:'block', fontSize:13, marginBottom:6}}>Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            required
-            minLength={8}
-            placeholder="At least 8 characters"
-            style={{width:'100%', padding:'8px 10px', borderRadius:6, border:'1px solid #d1d5db'}}
-          />
-        </label>
-
-        <button type="submit" disabled={loading} style={{width:'100%', padding:'10px 12px', borderRadius:6, background:'#2563eb', color:'#fff', border:'none', fontWeight:600, cursor: loading ? 'default' : 'pointer'}}>
-          {loading ? 'Creating account…' : 'Create account'}
-        </button>
-
-        <div style={{textAlign:'center', marginTop:12, fontSize:13, color:'#6b7280'}}>
-          Already have one? <Link to="/login" style={{color:'#2563eb'}}>Sign in</Link>
-        </div>
-      </form>
-    </div>
+        <Divider sx={{ mt: 3, mb: 2 }} />
+        <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>
+          Already have an account?{' '}
+          <Link to="/login" style={{ color: '#2563eb', textDecoration: 'none' }}>Sign in</Link>
+        </Typography>
+      </Paper>
+    </Box>
   )
 }

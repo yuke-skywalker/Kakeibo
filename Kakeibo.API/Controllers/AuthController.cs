@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Kakeibo.Infrastructure.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
@@ -24,18 +25,27 @@ public class AuthController : ControllerBase
         _config = config;
     }
 
-    public record RegisterRequest(string Email, string Password, string DisplayName);
+    public record RegisterRequest(string Email, string Password, string FirstName, string LastName);
     public record LoginRequest(string Email, string Password);
     public record AuthResponse(string AccessToken, DateTime ExpiresAt);
 
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest req)
     {
+        if (string.IsNullOrWhiteSpace(req.FirstName) && string.IsNullOrWhiteSpace(req.LastName))
+            return BadRequest(new { error = "First name or last name required." });
+
+        var first = string.IsNullOrWhiteSpace(req.FirstName) ? null : req.FirstName.Trim();
+        var last = string.IsNullOrWhiteSpace(req.LastName) ? null : req.LastName.Trim();
+        var displayName = string.Join(' ', new[] { first, last }.Where(p => !string.IsNullOrWhiteSpace(p)));
+
         var user = new ApplicationUser
         {
             UserName = req.Email,
             Email = req.Email,
-            DisplayName = req.DisplayName
+            FirstName = first,
+            LastName = last,
+            DisplayName = displayName,
         };
 
         var result = await _userManager.CreateAsync(user, req.Password);
@@ -57,6 +67,60 @@ public class AuthController : ControllerBase
             return Unauthorized();
 
         return Ok(IssueToken(user));
+    }
+
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<IActionResult> Me()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Unauthorized();
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null) return Unauthorized();
+        return Ok(new { user.Email, user.DisplayName, user.FirstName, user.LastName });
+    }
+
+    public record UpdateProfileRequest(string? FirstName, string? LastName);
+
+    [HttpPut("profile")]
+    [Authorize]
+    public async Task<IActionResult> UpdateProfile(UpdateProfileRequest req)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Unauthorized();
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null) return Unauthorized();
+
+        user.FirstName = string.IsNullOrWhiteSpace(req.FirstName) ? null : req.FirstName.Trim();
+        user.LastName = string.IsNullOrWhiteSpace(req.LastName) ? null : req.LastName.Trim();
+
+        var composite = string.Join(' ', new[] { user.FirstName, user.LastName }
+            .Where(p => !string.IsNullOrWhiteSpace(p)));
+        if (!string.IsNullOrWhiteSpace(composite))
+            user.DisplayName = composite;
+
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded) return BadRequest(result.Errors);
+        return Ok(new { user.Email, user.DisplayName, user.FirstName, user.LastName });
+    }
+
+    public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+    [HttpPost("change-password")]
+    [Authorize]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest req)
+    {
+        if (string.IsNullOrEmpty(req.CurrentPassword) || string.IsNullOrEmpty(req.NewPassword))
+            return BadRequest(new { error = "Current and new password required." });
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Unauthorized();
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user is null) return Unauthorized();
+
+        var result = await _userManager.ChangePasswordAsync(user, req.CurrentPassword, req.NewPassword);
+        if (!result.Succeeded) return BadRequest(result.Errors);
+        return Ok(new { ok = true });
     }
 
     private AuthResponse IssueToken(ApplicationUser user)
