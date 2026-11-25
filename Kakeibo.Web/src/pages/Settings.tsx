@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Divider, Paper, Stack, TextField, Typography,
+  Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Divider, Paper, Stack, TextField,
+  ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { apiFetch, ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
+import { useAppTheme } from '../theme/ThemeContext'
+import LightModeIcon from '@mui/icons-material/LightModeOutlined'
+import DarkModeIcon from '@mui/icons-material/DarkModeOutlined'
+import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightnessOutlined'
 
 type CategoryInfo = {
   name: string
@@ -33,6 +38,7 @@ function savePieCategoryFilter(userKey: string | null, values: string[] | null) 
 
 export default function Settings() {
   const { user, refreshUser } = useAuth()
+  const { mode, setMode } = useAppTheme()
   const userKey = user?.email ?? null
 
   const [categories, setCategories] = useState<string[]>([])
@@ -187,6 +193,30 @@ export default function Settings() {
               {savingName ? 'Saving…' : 'Save'}
             </Button>
           </Box>
+        </Stack>
+      </Paper>
+
+      <Paper variant="outlined" sx={{ p: 3, mb: 3, maxWidth: 640, mx: 'auto' }}>
+        <Typography variant="h6">Appearance</Typography>
+        <Divider sx={{ my: 1 }} />
+        <Stack sx={{ mt: 2 }} spacing={1}>
+          <Typography variant="body2" color="textSecondary">Theme</Typography>
+          <ToggleButtonGroup
+            value={mode}
+            exclusive
+            onChange={(_, v) => { if (v) setMode(v) }}
+            size="small"
+          >
+            <ToggleButton value="light" sx={{ textTransform: 'none', gap: 1 }}>
+              <LightModeIcon fontSize="small" /> Light
+            </ToggleButton>
+            <ToggleButton value="dark" sx={{ textTransform: 'none', gap: 1 }}>
+              <DarkModeIcon fontSize="small" /> Dark
+            </ToggleButton>
+            <ToggleButton value="system" sx={{ textTransform: 'none', gap: 1 }}>
+              <SettingsBrightnessIcon fontSize="small" /> System
+            </ToggleButton>
+          </ToggleButtonGroup>
         </Stack>
       </Paper>
 

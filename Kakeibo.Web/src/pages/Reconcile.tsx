@@ -330,13 +330,13 @@ export default function Reconcile() {
                       {g.rows.slice(0, 5).map(r => (
                         <TableRow key={r.id}>
                           <TableCell>{new Date(r.date).toLocaleDateString()}</TableCell>
-                          <TableCell sx={{ fontSize: 13, color: '#4b5563' }}>{r.description}</TableCell>
+                          <TableCell sx={{ fontSize: 13, color: 'text.secondary' }}>{r.description}</TableCell>
                           <TableCell align="right">{nzd.format(r.amount)}</TableCell>
                         </TableRow>
                       ))}
                       {g.rows.length > 5 && (
                         <TableRow>
-                          <TableCell colSpan={3} sx={{ color: '#6b7280', fontSize: 13 }}>
+                          <TableCell colSpan={3} sx={{ color: 'text.secondary', fontSize: 13 }}>
                             + {g.rows.length - 5} more
                           </TableCell>
                         </TableRow>

@@ -4,13 +4,36 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-theme='light'] {
+  --bg: #ffffff;
+  --text: #0f172a;
+  --sidebar-bg: #f5f5f5;
+  --sidebar-hover: #ececec;
+  --sidebar-hover-text: #111827;
+  --sidebar-active: #eff6ff;
+  --sidebar-active-text: #2563eb;
+  --sidebar-text: #52525b;
   color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --bg: #18181b;
+  --text: #fafafa;
+  --sidebar-bg: #27272a;
+  --sidebar-hover: #3f3f46;
+  --sidebar-hover-text: #fafafa;
+  --sidebar-active: #52525b;
+  --sidebar-active-text: #93c5fd;
+  --sidebar-text: #d4d4d8;
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   font-family: inherit;
-  color: #0f172a;
-  background-color: #ffffff;
+  color: var(--text);
+  background-color: var(--bg);
 }

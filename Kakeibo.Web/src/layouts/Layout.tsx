@@ -45,7 +45,7 @@ const linkBase: React.CSSProperties = {
   borderRadius: 8,
   textDecoration: 'none',
   fontSize: 14,
-  color: '#4b5563',
+  color: 'var(--sidebar-text)',
   transition: 'background-color 120ms, color 120ms',
 }
 
@@ -64,10 +64,10 @@ export default function Layout({ children }: { children: ReactNode }) {
       <style>{`
         .kakeibo-nav a { outline: none; }
         .kakeibo-nav a:focus-visible { box-shadow: 0 0 0 2px #93c5fd; }
-        .kakeibo-nav a:hover { background-color: #f3f4f6; color: #111827; }
-        .kakeibo-nav a.active { background-color: #eef2ff; color: #2563eb; font-weight: 500; }
+        .kakeibo-nav a:hover { background-color: var(--sidebar-hover); color: var(--sidebar-hover-text); }
+        .kakeibo-nav a.active { background-color: var(--sidebar-active); color: var(--sidebar-active-text); font-weight: 500; }
       `}</style>
-      <aside style={{ width: 240, padding: '1rem', display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 0 }}>
+      <aside style={{ width: 240, padding: '1rem', display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 0, backgroundColor: 'var(--sidebar-bg)' }}>
         <div className="logo" style={{ fontWeight: 700, fontSize: 18, marginBottom: '1.25rem', padding: '0 12px' }}>Kakeibo</div>
         <nav className="kakeibo-nav" style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, overflowY: 'auto', minHeight: 0 }}>
           {navItems.map(item => (
