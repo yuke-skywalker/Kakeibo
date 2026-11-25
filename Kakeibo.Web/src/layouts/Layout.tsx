@@ -12,6 +12,7 @@ import BarChartIcon from '@mui/icons-material/BarChartOutlined'
 import SettingsIcon from '@mui/icons-material/SettingsOutlined'
 import LogoutIcon from '@mui/icons-material/Logout'
 import { useAuth } from '../auth/AuthContext'
+import CommandPalette from '../components/CommandPalette'
 
 function initialsFor(user: { firstName?: string | null; lastName?: string | null; displayName?: string; email?: string } | null): string {
   if (!user) return '?'
@@ -131,6 +132,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+
+      <CommandPalette />
     </div>
   )
 }
