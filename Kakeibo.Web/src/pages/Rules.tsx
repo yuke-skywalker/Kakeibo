@@ -12,6 +12,9 @@ import UploadIcon from '@mui/icons-material/Upload'
 import { apiFetch, ApiError } from '../lib/api'
 import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
+import { EmptyState } from '../components/EmptyState'
+import RuleIcon from '@mui/icons-material/RuleOutlined'
+import SearchIcon from '@mui/icons-material/SearchOffOutlined'
 
 type Rule = {
   id: number
@@ -206,9 +209,20 @@ export default function Rules() {
         </Stack>
 
         {filteredSortedRules.length === 0 ? (
-          <Typography variant="body2" color="textSecondary" sx={{ py: 4, textAlign: 'center' }}>
-            {rules.length === 0 ? 'No rules yet.' : `No rules match "${search}".`}
-          </Typography>
+          rules.length === 0 ? (
+            <EmptyState
+              icon={<RuleIcon />}
+              title="No rules yet"
+              description="Your rules override the built-in NZ fallbacks and persist across imports. Add one to auto-categorise a merchant you shop at often."
+              action={<Button variant="contained" onClick={openAdd} sx={{ textTransform: 'none' }}>Add your first rule</Button>}
+            />
+          ) : (
+            <EmptyState
+              icon={<SearchIcon />}
+              title={`No rules match "${search}"`}
+              description="Try a shorter query or clear the search."
+            />
+          )
         ) : (
           <TableContainer>
             <Table size="small">

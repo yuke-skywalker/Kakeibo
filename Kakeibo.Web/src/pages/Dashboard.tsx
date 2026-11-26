@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Autocomplete, Box, Checkbox, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Autocomplete, Box, Button, Checkbox, Chip, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material'
+import { useNavigate } from 'react-router-dom'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
 import { PieChart } from '@mui/x-charts/PieChart'
@@ -9,6 +10,9 @@ import { useToast } from "../lib/toast"
 import { useAuth } from '../auth/AuthContext'
 import { loadPieCategoryFilter } from './Settings'
 import { DashboardSkeleton } from '../components/Skeletons'
+import { EmptyState } from '../components/EmptyState'
+import PieChartIcon from '@mui/icons-material/PieChartOutlineOutlined'
+import SavingsIcon from '@mui/icons-material/SavingsOutlined'
 
 type Expense = {
   id: number
@@ -64,6 +68,7 @@ function endOfMonth(d: Date) {
 }
 
 export default function Dashboard() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const pieFilter = loadPieCategoryFilter(user?.email ?? null)
   const toast = useToast()
@@ -237,9 +242,12 @@ export default function Dashboard() {
           </Box>
           <Box sx={{ width: { xs: '100%', md: 460 }, height: 340 }}>
             {pieData.length === 0 ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-                <Typography variant="body2" color="textSecondary">No spending yet in {monthLabel}.</Typography>
-              </Box>
+              <EmptyState
+                icon={<PieChartIcon />}
+                title={`No spending yet in ${monthLabel}`}
+                description="Upload an ANZ statement or wait for transactions to roll in — your spending will appear here."
+                sx={{ height: '100%', py: 2 }}
+              />
             ) : (
               <PieChart
                 series={[{
@@ -353,9 +361,13 @@ export default function Dashboard() {
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>Budgets — {monthLabel}</Typography>
         {budgetRows.length === 0 ? (
-          <Typography variant="body2" color="textSecondary">
-            No budgets set. Go to <strong>Categories</strong> to set a monthly budget for any category or group.
-          </Typography>
+          <EmptyState
+            icon={<SavingsIcon />}
+            title="No budgets yet"
+            description="Set a monthly budget on a category or create a group (e.g. Food = Groceries + Eating Out) to track how you're doing."
+            action={<Button variant="outlined" onClick={() => navigate('/categories')} sx={{ textTransform: 'none' }}>Open Categories</Button>}
+            sx={{ py: 3 }}
+          />
         ) : (
           <Stack spacing={2}>
             {budgetRows.map(b => {

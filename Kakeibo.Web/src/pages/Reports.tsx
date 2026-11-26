@@ -8,6 +8,10 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { apiFetch, ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { ReportsSkeleton } from '../components/Skeletons'
+import { EmptyState } from '../components/EmptyState'
+import InsightsIcon from '@mui/icons-material/InsightsOutlined'
+import SavingsIcon from '@mui/icons-material/SavingsOutlined'
+import { useNavigate } from 'react-router-dom'
 
 type Expense = {
   id: number
@@ -38,6 +42,7 @@ function monthLabel(d: Date) {
 }
 
 export default function Reports() {
+  const navigate = useNavigate()
   type Group = { id: number; name: string; monthlyBudget: number | null; members: string[] }
   type CategoryStat = {
     name: string
@@ -190,9 +195,11 @@ export default function Reports() {
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>Spending by category</Typography>
         {spendingByCategory.length === 0 ? (
-          <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center' }}>
-            No spending in {monthLabel(monthDate)}.
-          </Typography>
+          <EmptyState
+            icon={<InsightsIcon />}
+            title={`No spending in ${monthLabel(monthDate)}`}
+            description="Pick a different month or upload a statement that covers this one."
+          />
         ) : (
           <TableContainer>
             <Table size="small">
@@ -267,9 +274,13 @@ export default function Reports() {
           return (
             <Paper variant="outlined" sx={{ p: 2 }}>
               <Typography variant="h6" sx={{ mb: 2 }}>Budgets — {monthLabel(monthDate)}</Typography>
-              <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center' }}>
-                No budgets set. Head to <strong>Categories</strong> to set a budget on a category or create a group.
-              </Typography>
+              <EmptyState
+                icon={<SavingsIcon />}
+                title="No budgets yet"
+                description="Set a monthly budget on a category or create a budget group to track your progress each month."
+                action={<Button variant="outlined" onClick={() => navigate('/categories')} sx={{ textTransform: 'none' }}>Open Categories</Button>}
+                sx={{ py: 3 }}
+              />
             </Paper>
           )
         }

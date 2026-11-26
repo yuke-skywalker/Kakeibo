@@ -10,7 +10,10 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import AddIcon from '@mui/icons-material/Add'
 import { apiFetch, ApiError } from '../lib/api'
 import { ReconcileSkeleton } from '../components/Skeletons'
+import { EmptyState } from '../components/EmptyState'
 import { useToast } from '../lib/toast'
+import CelebrationIcon from '@mui/icons-material/CelebrationOutlined'
+import SearchIcon from '@mui/icons-material/SearchOffOutlined'
 
 type Expense = {
   id: number
@@ -254,9 +257,12 @@ export default function Reconcile() {
       </Stack>
 
       {groups.length === 0 ? (
-        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
-          <Typography variant="h6">Nothing to reconcile 🎉</Typography>
-          <Typography variant="body2" color="textSecondary">Every transaction has a category.</Typography>
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <EmptyState
+            icon={<CelebrationIcon />}
+            title="Nothing to reconcile"
+            description="Every transaction has a category. Come back after your next statement import."
+          />
         </Paper>
       ) : (() => {
         const q = search.trim().toLowerCase()
@@ -270,8 +276,12 @@ export default function Reconcile() {
 
         if (visible.length === 0) {
           return (
-            <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
-              <Typography variant="body2" color="textSecondary">No groups match "{search}".</Typography>
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <EmptyState
+                icon={<SearchIcon />}
+                title={`No groups match "${search}"`}
+                description="Try a shorter query or check the transaction's merchant name."
+              />
             </Paper>
           )
         }
