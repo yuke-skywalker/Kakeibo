@@ -1,0 +1,157 @@
+# Infrastructure roadmap
+
+A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a real CI/CD pipeline". Each phase is self-contained, teaches one concept, and leaves the app in a shippable state.
+
+**Why this exists:** this project doubles as a hands-on infra learning exercise. The roadmap keeps scope honest and progress visible.
+
+## Progress at a glance
+
+- [x] Phase 0 — Local Postgres in Docker, EF migrations, running API/Web via `dotnet run` / `npm run dev`
+- [ ] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
+- [ ] Phase 2 — AWS account hygiene
+- [ ] Phase 3 — First manual AWS deploy (ClickOps)
+- [ ] Phase 4 — Codify in Terraform
+- [ ] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys)
+- [ ] Phase 6 — Secrets Manager for DB password
+- [ ] Phase 7 — Observability (OpenTelemetry → CloudWatch)
+
+---
+
+## Phase 0 — Local foundation (done)
+
+- [x] Postgres 16 running via `docker-compose.yml` on `localhost:5432`
+- [x] `AppDbContext` on `Npgsql.EntityFrameworkCore.PostgreSQL`
+- [x] EF Core CLI installed; migrations committed to `Kakeibo.Infrastructure/Migrations/`
+- [x] API runs with `dotnet run --project Kakeibo.API`
+- [x] Web runs with `npm run dev` in `Kakeibo.Web`
+
+**Learned:** Docker basics, EF Core migrations, local dev loop.
+
+---
+
+## Phase 1 — Full local container stack
+
+Goal: `docker compose up` brings the whole app (API + Web + DB) online with no host-side `dotnet` or `npm` processes.
+
+- [ ] `Kakeibo.API/Dockerfile` — multi-stage: SDK image for build, aspnet runtime image for serve. Non-root user.
+- [ ] `Kakeibo.Web/Dockerfile` — multi-stage: Node image for `npm ci && npm run build`, nginx image for serve. Nginx config proxies `/api` to the API service.
+- [ ] `docker-compose.yml` extended with `api` and `web` services + a shared network. API `depends_on` postgres `healthcheck`.
+- [ ] `.dockerignore` files for both projects to keep images lean.
+- [ ] API connection string reads from `ConnectionStrings__DefaultConnection` env var, falling back to `appsettings.json` for local `dotnet run`.
+- [ ] JWT signing key reads from `Jwt__Key` env var in production builds; dev file still works.
+- [ ] `docker compose up` yields a working app at `http://localhost:5173` with the API reachable at `http://localhost:5225/api/...`.
+- [ ] README updated with the one-command bring-up.
+
+**Acceptance:** fresh clone + `docker compose up --build` + register a user + upload a statement. No host-side .NET or Node needed.
+
+**Learned:** multi-stage Dockerfiles, container networking, env-var-driven config.
+
+---
+
+## Phase 2 — AWS account hygiene
+
+Goal: a safe-to-experiment AWS account with guardrails.
+
+- [ ] AWS account created with a strong root password
+- [ ] Hardware or TOTP MFA on the root account
+- [ ] IAM admin user with programmatic access (no console access to root for day-to-day)
+- [ ] AWS CLI configured via `aws configure --profile kakeibo`
+- [ ] Billing alert at $5/month via CloudWatch Billing + SNS email
+- [ ] Region choice recorded (suggest `ap-southeast-2` Sydney for NZ latency)
+
+**Acceptance:** `aws sts get-caller-identity --profile kakeibo` returns the IAM admin ARN; billing alert tested by viewing in Console.
+
+**Learned:** IAM identities, least-privilege thinking, blast-radius awareness.
+
+---
+
+## Phase 3 — First manual AWS deploy (ClickOps)
+
+Goal: deploy the containerised app by hand so you understand every AWS resource Terraform will later automate.
+
+- [ ] Create ECR repositories for `kakeibo-api` and `kakeibo-web`
+- [ ] `docker push` both images to ECR (document the auth dance with `aws ecr get-login-password`)
+- [ ] Create an ECS cluster on Fargate
+- [ ] Create an RDS Postgres instance (smallest tier, single AZ, snapshot disabled for now)
+- [ ] Apply the Initial migration against RDS (via a one-off bastion or by `dotnet ef database update` with the RDS connection string)
+- [ ] Create two ECS task definitions and services (API, Web) with the ECR images
+- [ ] Create an Application Load Balancer with two target groups, routing `/api/*` to the API service and everything else to the Web service
+- [ ] Enable CloudWatch Logs for both services
+- [ ] Hit the ALB URL in a browser and complete the register → upload flow
+
+**Acceptance:** working public URL, screenshots of the Expenses page rendering real data, one transaction imported.
+
+**Learned:** ECR, ECS Fargate, task definitions, security groups, VPC subnets, RDS basics, ALB target groups.
+
+---
+
+## Phase 4 — Codify in Terraform
+
+Goal: reproduce Phase 3 from code; tear down ClickOps resources and recreate from Terraform.
+
+- [ ] `infra/` directory with Terraform modules: `network/`, `ecs/`, `rds/`, `alb/`
+- [ ] Remote state in S3 + DynamoDB lock table
+- [ ] Variables for region, project name, image tags
+- [ ] `terraform plan` shows no drift after Phase 3 teardown + apply
+- [ ] Destroy ClickOps resources (snapshot RDS first), `terraform apply` from scratch
+- [ ] App works again, same URL pattern
+
+**Acceptance:** `terraform destroy` followed by `terraform apply` rebuilds the whole stack and the app still works.
+
+**Learned:** Terraform state, HCL, resource composition, plan/apply loop, drift detection.
+
+---
+
+## Phase 5 — GitHub Actions CI/CD
+
+Goal: push to `main` triggers a build-and-deploy pipeline. No long-lived AWS keys in GitHub.
+
+- [ ] OIDC trust between GitHub and AWS: IAM role assumable by this repo only
+- [ ] Workflow `ci.yml`: on PR, run `dotnet test`, `npm run build`, `terraform fmt -check`
+- [ ] Workflow `deploy.yml`: on push to `main`, build + push images to ECR with the commit SHA as tag, then `terraform apply` with the new tag, then force ECS service update
+- [ ] Add a `/health` endpoint to the API and use it as the ALB target group health check
+- [ ] Deploy status badge in the README
+
+**Acceptance:** merge a trivial PR, watch the workflow turn green, confirm the change is live within ~5 minutes.
+
+**Learned:** OIDC federation, workflow design, environment protection, release safety.
+
+---
+
+## Phase 6 — Secrets Manager
+
+Goal: database password lives in Secrets Manager; API fetches it at startup. Terraform never sees the plaintext.
+
+- [ ] Create a Secrets Manager secret for the RDS password; have Terraform read the ARN but not the value
+- [ ] ECS task definition grants the API task role permission to read the secret
+- [ ] API reads the secret on startup and builds the connection string
+- [ ] Rotate the secret and verify the API reconnects within a minute
+
+**Acceptance:** `terraform plan` output contains no plaintext password; secret rotation causes no outage.
+
+**Learned:** secret rotation, task role scoping, graceful reconnection.
+
+---
+
+## Phase 7 — Observability
+
+Goal: know what the app is doing in production before a user has to tell you.
+
+- [ ] OpenTelemetry SDK in the API emitting traces + metrics
+- [ ] Traces land in AWS X-Ray or an OTEL collector shipping to CloudWatch
+- [ ] Structured logs via Serilog (JSON) to CloudWatch Logs
+- [ ] One dashboard: request rate, error rate, p95 latency, DB connection count
+- [ ] One alarm: `POST /api/expenses/import` 5xx > 0 over a 5-minute window → email
+
+**Acceptance:** trigger a known failure and confirm the alarm fires; dashboard shows the import request end-to-end.
+
+**Learned:** traces vs. logs vs. metrics, dashboard design, alert fatigue avoidance.
+
+---
+
+## Working with this roadmap
+
+- Each phase should land as one or more PRs with commit messages referencing the phase number (e.g. `Phase 1: containerise the API`).
+- Tick the top-of-file checklist as phases complete.
+- If a phase takes longer than ~3 hours, it's probably two phases in disguise — split it.
+- Non-roadmap features are fine; keep them on separate branches so the phase work stays legible in `git log`.
