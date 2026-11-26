@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Box, Button, IconButton, Paper, Stack, Typography,
+  Box, Button, Chip, IconButton, LinearProgress, Paper, Stack, Tab, Tabs, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
@@ -38,21 +38,41 @@ function monthLabel(d: Date) {
 }
 
 export default function Reports() {
+  type Group = { id: number; name: string; monthlyBudget: number | null; members: string[] }
+  type CategoryStat = {
+    name: string
+    isExcludedFromReports: boolean
+    monthlyBudget: number | null
+    categoryGroupId: number | null
+  }
+
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set())
+  const [budgets, setBudgets] = useState<Map<string, number>>(new Map())
+  const [groups, setGroups] = useState<Group[]>([])
   const [loading, setLoading] = useState(true)
   const toast = useToast()
   const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()))
+  const [tab, setTab] = useState<'overview' | 'budgets'>('overview')
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [data, cats] = await Promise.all([
+      const [data, cats, grps] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
-        apiFetch<{ name: string; isExcludedFromReports: boolean }[]>('/api/categories/stats'),
+        apiFetch<CategoryStat[]>('/api/categories/stats'),
+        apiFetch<Group[]>('/api/category-groups'),
       ])
       setExpenses(data)
       setExcludedCategories(new Set(cats.filter(c => c.isExcludedFromReports).map(c => c.name.toLowerCase())))
+      const budgetMap = new Map<string, number>()
+      for (const c of cats) {
+        if (c.monthlyBudget != null && c.monthlyBudget > 0 && !c.isExcludedFromReports) {
+          budgetMap.set(c.name.toLowerCase(), c.monthlyBudget)
+        }
+      }
+      setBudgets(budgetMap)
+      setGroups(grps)
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to load expenses')
     } finally {
@@ -147,6 +167,16 @@ export default function Reports() {
         </Stack>
       </Paper>
 
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab label="Overview" value="overview" sx={{ textTransform: 'none' }} />
+        <Tab label="Budgets" value="budgets" sx={{ textTransform: 'none' }} />
+      </Tabs>
+
+      {tab === 'overview' && <>
       <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
         <Typography variant="body2" color="textSecondary">Total spent this month</Typography>
         <Typography variant="h4" sx={{ color: '#b91c1c' }}>{nzd.format(summary.out)}</Typography>
@@ -201,6 +231,95 @@ export default function Reports() {
           </TableContainer>
         )}
       </Paper>
+      </>}
+
+      {tab === 'budgets' && (() => {
+        // Build group rows: aggregate spend of all member categories; use group budget.
+        const groupRows = groups
+          .filter(g => (g.monthlyBudget ?? 0) > 0)
+          .map(g => {
+            const memberLower = new Set(g.members.map(m => m.toLowerCase()))
+            const spent = spendingByCategory
+              .filter(r => memberLower.has(r.category.toLowerCase()))
+              .reduce((s, r) => s + r.total, 0)
+            return { kind: 'group' as const, name: g.name, budget: g.monthlyBudget ?? 0, spent, members: g.members }
+          })
+
+        // Only hide member categories when their group actually has a budget;
+        // otherwise the category's individual budget should still show.
+        const groupedCategoryNames = new Set(
+          groups
+            .filter(g => (g.monthlyBudget ?? 0) > 0)
+            .flatMap(g => g.members.map(m => m.toLowerCase())),
+        )
+        const categoryRows = [...budgets.entries()]
+          .filter(([catLower]) => !groupedCategoryNames.has(catLower))
+          .map(([catLower, budget]) => {
+            const row = spendingByCategory.find(r => r.category.toLowerCase() === catLower)
+            const name = row?.category
+              ?? (expenses.find(e => (e.category ?? '').toLowerCase() === catLower)?.category ?? catLower)
+            return { kind: 'category' as const, name, budget, spent: row?.total ?? 0, members: [] as string[] }
+          })
+
+        const allRows = [...groupRows, ...categoryRows].sort((a, b) => (b.spent / b.budget) - (a.spent / a.budget))
+
+        if (allRows.length === 0) {
+          return (
+            <Paper variant="outlined" sx={{ p: 2 }}>
+              <Typography variant="h6" sx={{ mb: 2 }}>Budgets — {monthLabel(monthDate)}</Typography>
+              <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center' }}>
+                No budgets set. Head to <strong>Categories</strong> to set a budget on a category or create a group.
+              </Typography>
+            </Paper>
+          )
+        }
+
+        return (
+          <Paper variant="outlined" sx={{ p: 2 }}>
+            <Typography variant="h6" sx={{ mb: 2 }}>Budgets — {monthLabel(monthDate)}</Typography>
+            <Stack spacing={2}>
+              {allRows.map(({ kind, name, budget, spent, members }) => {
+                const pct = budget > 0 ? (spent / budget) * 100 : 0
+                const over = spent > budget
+                const color = pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : '#059669'
+                return (
+                  <Box key={`${kind}-${name}`}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Typography sx={{ fontWeight: 500 }}>{name}</Typography>
+                        {kind === 'group' && (
+                          <Chip
+                            label={`${members.length} categor${members.length === 1 ? 'y' : 'ies'}`}
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                          />
+                        )}
+                      </Stack>
+                      <Typography variant="body2" sx={{ color }}>
+                        {nzd.format(spent)} / {nzd.format(budget)}
+                        {' · '}
+                        {over ? `${nzd.format(spent - budget)} over` : `${nzd.format(budget - spent)} left`}
+                      </Typography>
+                    </Stack>
+                    <LinearProgress
+                      variant="determinate"
+                      value={Math.min(pct, 100)}
+                      sx={{
+                        height: 8,
+                        borderRadius: 4,
+                        mt: 0.5,
+                        backgroundColor: 'rgba(100,116,139,0.15)',
+                        '& .MuiLinearProgress-bar': { backgroundColor: color },
+                      }}
+                    />
+                  </Box>
+                )
+              })}
+            </Stack>
+          </Paper>
+        )
+      })()}
     </div>
   )
 }

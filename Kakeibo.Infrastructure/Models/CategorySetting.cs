@@ -8,4 +8,7 @@ public class CategorySetting
     public string Name { get; set; } = string.Empty;
     public bool IsExcludedFromReports { get; set; }
     public decimal? MonthlyBudget { get; set; }
+
+    public int? CategoryGroupId { get; set; }
+    public CategoryGroup? CategoryGroup { get; set; }
 }

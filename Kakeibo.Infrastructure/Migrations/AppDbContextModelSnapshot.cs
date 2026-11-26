@@ -99,6 +99,34 @@ namespace Kakeibo.Infrastructure.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategoryGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("MonthlyBudget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CategoryGroups");
+                });
+
             modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategoryRule", b =>
                 {
                     b.Property<int>("Id")
@@ -138,6 +166,9 @@ namespace Kakeibo.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CategoryGroupId")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsExcludedFromReports")
                         .HasColumnType("boolean");
 
@@ -154,6 +185,8 @@ namespace Kakeibo.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CategoryGroupId");
 
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
@@ -350,6 +383,17 @@ namespace Kakeibo.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategoryGroup", b =>
+                {
+                    b.HasOne("Kakeibo.Infrastructure.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategoryRule", b =>
                 {
                     b.HasOne("Kakeibo.Infrastructure.Models.ApplicationUser", "User")
@@ -363,11 +407,18 @@ namespace Kakeibo.Infrastructure.Migrations
 
             modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategorySetting", b =>
                 {
+                    b.HasOne("Kakeibo.Infrastructure.Models.CategoryGroup", "CategoryGroup")
+                        .WithMany("Members")
+                        .HasForeignKey("CategoryGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Kakeibo.Infrastructure.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CategoryGroup");
 
                     b.Navigation("User");
                 });
@@ -437,6 +488,11 @@ namespace Kakeibo.Infrastructure.Migrations
             modelBuilder.Entity("Kakeibo.Infrastructure.Models.ApplicationUser", b =>
                 {
                     b.Navigation("Expenses");
+                });
+
+            modelBuilder.Entity("Kakeibo.Infrastructure.Models.CategoryGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

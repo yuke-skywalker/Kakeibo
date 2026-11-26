@@ -177,7 +177,7 @@ export default function Rules() {
 
   return (
     <div>
-      <h1>Rules</h1>
+      <h1>Category rules</h1>
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         Your categorisation rules. Patterns are case-insensitive substrings matched against each transaction's description. These override the built-in fallback rules.
       </Typography>

@@ -32,7 +32,7 @@ const navItems: { to: string; label: string; icon: React.ReactNode; end?: boolea
   { to: '/', label: 'Dashboard', icon: <DashboardIcon fontSize="small" />, end: true },
   { to: '/expenses', label: 'Expenses', icon: <ReceiptIcon fontSize="small" /> },
   { to: '/reconcile', label: 'Reconcile', icon: <TuneIcon fontSize="small" /> },
-  { to: '/rules', label: 'Rules', icon: <RuleIcon fontSize="small" /> },
+  { to: '/rules', label: 'Category rules', icon: <RuleIcon fontSize="small" /> },
   { to: '/categories', label: 'Categories', icon: <CategoryIcon fontSize="small" /> },
   { to: '/reports', label: 'Reports', icon: <BarChartIcon fontSize="small" /> },
   { to: '/settings', label: 'Settings', icon: <SettingsIcon fontSize="small" /> },

@@ -28,6 +28,22 @@ type CategoryInfo = {
   spentThisMonth: number
   isExcludedFromReports: boolean
   monthlyBudget: number | null
+  categoryGroupId: number | null
+}
+
+type Group = {
+  id: number
+  name: string
+  monthlyBudget: number | null
+  members: string[]
+}
+
+type BudgetRow = {
+  kind: 'group' | 'category'
+  name: string
+  budget: number
+  spent: number
+  memberCount: number
 }
 
 const nzd = new Intl.NumberFormat('en-NZ', { style: 'currency', currency: 'NZD' })
@@ -53,7 +69,7 @@ export default function Dashboard() {
   const toast = useToast()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(new Set())
-  const [budgets, setBudgets] = useState<CategoryInfo[]>([])
+  const [budgetRows, setBudgetRows] = useState<BudgetRow[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [categoriesInitialised, setCategoriesInitialised] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -65,13 +81,32 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [exp, cats] = await Promise.all([
+      const [exp, cats, grps] = await Promise.all([
         apiFetch<Expense[]>('/api/expenses'),
         apiFetch<CategoryInfo[]>('/api/categories/stats'),
+        apiFetch<Group[]>('/api/category-groups'),
       ])
       setExpenses(exp)
       setExcludedCategories(new Set(cats.filter(c => c.isExcludedFromReports).map(c => c.name.toLowerCase())))
-      setBudgets(cats.filter(c => c.monthlyBudget != null && c.monthlyBudget > 0 && !c.isExcludedFromReports))
+
+      // Build group budget rows (aggregated spend of members).
+      const spentByLower = new Map(cats.map(c => [c.name.toLowerCase(), c.spentThisMonth]))
+      const groupRows: BudgetRow[] = grps
+        .filter(g => (g.monthlyBudget ?? 0) > 0)
+        .map(g => {
+          const spent = g.members.reduce((s, m) => s + (spentByLower.get(m.toLowerCase()) ?? 0), 0)
+          return { kind: 'group', name: g.name, budget: g.monthlyBudget!, spent, memberCount: g.members.length }
+        })
+      // Individual category budgets, excluding members of a budgeted group.
+      const hiddenMembers = new Set(
+        grps.filter(g => (g.monthlyBudget ?? 0) > 0).flatMap(g => g.members.map(m => m.toLowerCase())),
+      )
+      const categoryRows: BudgetRow[] = cats
+        .filter(c => c.monthlyBudget != null && c.monthlyBudget > 0 && !c.isExcludedFromReports)
+        .filter(c => !hiddenMembers.has(c.name.toLowerCase()))
+        .map(c => ({ kind: 'category', name: c.name, budget: c.monthlyBudget!, spent: c.spentThisMonth, memberCount: 0 }))
+
+      setBudgetRows([...groupRows, ...categoryRows].sort((a, b) => (b.spent / b.budget) - (a.spent / a.budget)))
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to load data')
     } finally {
@@ -216,6 +251,7 @@ export default function Dashboard() {
                   highlightScope: { fade: 'global', highlight: 'item' },
                   arcLabel: item => `${((item.value / total) * 100).toFixed(0)}%`,
                   arcLabelMinAngle: 20,
+                  valueFormatter: (item) => nzd.format(item.value),
                 }]}
                 height={340}
                 sx={{
@@ -286,7 +322,11 @@ export default function Dashboard() {
               <BarChart
                 xAxis={[{ scaleType: 'band', data: monthlyLabels }]}
                 yAxis={[{ valueFormatter: (v: number | null) => v === null ? '' : nzd.format(v) }]}
-                series={monthlySeries.map(s => ({ ...s, label: undefined }))}
+                series={monthlySeries.map(s => ({
+                  ...s,
+                  label: undefined,
+                  valueFormatter: (v: number | null) => v === null ? '' : nzd.format(v),
+                }))}
                 height={340}
                 margin={{ left: 70 }}
                 hideLegend
@@ -312,22 +352,26 @@ export default function Dashboard() {
 
       <Paper variant="outlined" sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>Budgets — {monthLabel}</Typography>
-        {budgets.length === 0 ? (
+        {budgetRows.length === 0 ? (
           <Typography variant="body2" color="textSecondary">
-            No budgets set. Go to <strong>Categories</strong> to set a monthly budget for any category.
+            No budgets set. Go to <strong>Categories</strong> to set a monthly budget for any category or group.
           </Typography>
         ) : (
           <Stack spacing={2}>
-            {budgets.map(b => {
-              const budget = b.monthlyBudget ?? 0
-              const spent = b.spentThisMonth
+            {budgetRows.map(b => {
+              const { kind, name, budget, spent, memberCount } = b
               const pct = budget > 0 ? (spent / budget) * 100 : 0
               const over = spent > budget
               const color = pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : '#059669'
               return (
-                <Box key={b.name}>
+                <Box key={`${kind}-${name}`}>
                   <Stack direction="row" justifyContent="space-between" alignItems="baseline">
-                    <Typography sx={{ fontWeight: 500 }}>{b.name}</Typography>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography sx={{ fontWeight: 500 }}>{name}</Typography>
+                      {kind === 'group' && (
+                        <Chip label={`${memberCount} categor${memberCount === 1 ? 'y' : 'ies'}`} size="small" variant="outlined" color="primary" />
+                      )}
+                    </Stack>
                     <Typography variant="body2" sx={{ color }}>
                       {nzd.format(spent)} / {nzd.format(budget)}
                       {' · '}
@@ -352,6 +396,7 @@ export default function Dashboard() {
             })}
           </Stack>
         )}
+
       </Paper>
     </div>
   )

@@ -83,6 +83,34 @@ public class ExpensesController : ControllerBase
 
     public record UpdateExpenseRequest(string? Category, string? Note, decimal? Amount, DateTime? Date, bool? IsExcludedFromReports);
 
+    public record BulkCategorizeRequest(List<int> Ids, string Category);
+
+    [HttpPost("bulk-categorize")]
+    public async Task<IActionResult> BulkCategorize(BulkCategorizeRequest req, CancellationToken ct)
+    {
+        if (req.Ids is null || req.Ids.Count == 0)
+            return BadRequest(new { error = "No transactions selected." });
+        if (string.IsNullOrWhiteSpace(req.Category))
+            return BadRequest(new { error = "Category required." });
+
+        var category = req.Category.Trim();
+        var expenses = await _dbContext.Expenses
+            .Where(e => e.UserId == CurrentUserId && req.Ids.Contains(e.Id))
+            .ToListAsync(ct);
+
+        foreach (var e in expenses)
+        {
+            if (e.Category != category)
+            {
+                e.Category = category;
+                e.IsManuallyCategorised = true;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(ct);
+        return Ok(new { updated = expenses.Count });
+    }
+
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateExpenseRequest req, CancellationToken ct)
     {

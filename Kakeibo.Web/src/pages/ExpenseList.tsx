@@ -3,7 +3,7 @@ import { MaterialReactTable } from 'material-react-table'
 import Edit from '@mui/icons-material/Edit'
 import {
   Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControl, FormControlLabel, IconButton, InputLabel, MenuItem, Select, Stack, TextField, Typography,
+  FormControl, FormControlLabel, IconButton, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography,
 } from '@mui/material'
 import UploadFileIcon from '@mui/icons-material/UploadFile'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
@@ -43,6 +43,10 @@ export default function Expenses() {
   const [editNote, setEditNote] = useState('')
   const [editExcluded, setEditExcluded] = useState(false)
   const [editSaving, setEditSaving] = useState(false)
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkCategory, setBulkCategory] = useState('')
+  const [bulkSaving, setBulkSaving] = useState(false)
 
   const loadExpenses = useCallback(async () => {
     setLoading(true)
@@ -289,6 +293,28 @@ export default function Expenses() {
     setEditExcluded(expense.isExcludedFromReports)
   }
 
+  const selectedIds = Object.keys(rowSelection).filter(k => rowSelection[k]).map(Number)
+
+  async function bulkAssign() {
+    if (!bulkCategory.trim()) { toast.error('Category required.'); return }
+    setBulkSaving(true)
+    try {
+      const result = await apiFetch<{ updated: number }>('/api/expenses/bulk-categorize', {
+        method: 'POST',
+        body: JSON.stringify({ ids: selectedIds, category: bulkCategory.trim() }),
+      })
+      toast.success(`Categorised ${result.updated} transaction${result.updated === 1 ? '' : 's'} as "${bulkCategory.trim()}".`)
+      setBulkOpen(false)
+      setBulkCategory('')
+      setRowSelection({})
+      await loadExpenses()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to bulk-categorise')
+    } finally {
+      setBulkSaving(false)
+    }
+  }
+
   async function saveEdit() {
     if (!editingExpense) return
     setEditSaving(true)
@@ -388,9 +414,47 @@ export default function Expenses() {
               {filteredExpenses.length} of {expenses.length} transaction{expenses.length === 1 ? '' : 's'}
             </Typography>
           </Stack>
+          {selectedIds.length > 0 && (
+            <Paper
+              variant="outlined"
+              sx={{
+                position: 'sticky',
+                top: 0,
+                zIndex: 5,
+                p: 1,
+                mb: 1,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+                backgroundColor: 'primary.main',
+                color: 'primary.contrastText',
+                borderColor: 'primary.main',
+              }}
+            >
+              <Typography sx={{ ml: 1, flex: 1, color: 'inherit' }}>
+                {selectedIds.length} selected
+              </Typography>
+              <Button
+                size="small"
+                variant="contained"
+                color="inherit"
+                sx={{ color: 'primary.main', textTransform: 'none' }}
+                onClick={() => setBulkOpen(true)}
+              >
+                Assign category
+              </Button>
+              <Button size="small" sx={{ color: 'inherit', textTransform: 'none' }} onClick={() => setRowSelection({})}>
+                Clear
+              </Button>
+            </Paper>
+          )}
           <MaterialReactTable
             columns={columns}
             data={filteredExpenses}
+            enableRowSelection
+            getRowId={(row: Expense) => String(row.id)}
+            state={{ rowSelection }}
+            onRowSelectionChange={setRowSelection}
             enableRowActions
             renderRowActions={({ row }: any) => (
               <IconButton size="small" onClick={() => openEdit(row.original)} aria-label="Edit">
@@ -399,6 +463,31 @@ export default function Expenses() {
             )}
             initialState={{ pagination: { pageIndex: 0, pageSize: 10 } }}
           />
+
+          <Dialog open={bulkOpen} onClose={() => setBulkOpen(false)} fullWidth maxWidth="xs">
+            <DialogTitle>Assign category</DialogTitle>
+            <DialogContent>
+              <Stack spacing={2} sx={{ mt: 1 }}>
+                <Typography variant="body2" color="textSecondary">
+                  {selectedIds.length} transaction{selectedIds.length === 1 ? '' : 's'} will be categorised and marked as manually set.
+                </Typography>
+                <Autocomplete
+                  freeSolo
+                  options={categories}
+                  value={bulkCategory}
+                  onChange={(_, v) => setBulkCategory(v ?? '')}
+                  onInputChange={(_, v) => setBulkCategory(v)}
+                  renderInput={(params) => <TextField {...params} label="Category" autoFocus />}
+                />
+              </Stack>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setBulkOpen(false)} disabled={bulkSaving}>Cancel</Button>
+              <Button onClick={bulkAssign} variant="contained" disabled={bulkSaving || !bulkCategory.trim()}>
+                {bulkSaving ? 'Saving…' : 'Assign'}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </>
       )}
 

@@ -26,6 +26,8 @@ public class CategoriesController : ControllerBase
         decimal SpentThisMonth,
         bool IsExcludedFromReports,
         decimal? MonthlyBudget,
+        int? CategoryGroupId,
+        string? CategoryGroupName,
         bool HasRule,
         bool IsHardcoded);
 
@@ -51,6 +53,7 @@ public class CategoriesController : ControllerBase
 
         var settings = await _db.CategorySettings
             .Where(s => s.UserId == CurrentUserId)
+            .Include(s => s.CategoryGroup)
             .ToListAsync(ct);
         var settingsByName = settings.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
 
@@ -58,6 +61,7 @@ public class CategoriesController : ControllerBase
         foreach (var c in CategoryRules.HardcodedCategories) allNames.Add(c);
         foreach (var e in expenses) if (!string.IsNullOrWhiteSpace(e.Category)) allNames.Add(e.Category);
         foreach (var r in rules) if (!string.IsNullOrWhiteSpace(r)) allNames.Add(r);
+        foreach (var s in settings) if (!string.IsNullOrWhiteSpace(s.Name)) allNames.Add(s.Name);
 
         static bool IsRefund(string? type) =>
             type != null && type.Contains("refund", StringComparison.OrdinalIgnoreCase);
@@ -88,6 +92,8 @@ public class CategoriesController : ControllerBase
                 SpentThisMonth: expenseStats.TryGetValue(n, out var s3) ? s3.SpentThisMonth : 0m,
                 IsExcludedFromReports: settingsByName.TryGetValue(n, out var cfg) && cfg.IsExcludedFromReports,
                 MonthlyBudget: settingsByName.TryGetValue(n, out var cfg2) ? cfg2.MonthlyBudget : null,
+                CategoryGroupId: settingsByName.TryGetValue(n, out var cfg3) ? cfg3.CategoryGroupId : null,
+                CategoryGroupName: settingsByName.TryGetValue(n, out var cfg4) ? cfg4.CategoryGroup?.Name : null,
                 HasRule: ruleSet.Contains(n),
                 IsHardcoded: hardcodedSet.Contains(n)))
             .OrderByDescending(c => c.TotalSpent)
@@ -97,7 +103,7 @@ public class CategoriesController : ControllerBase
         return Ok(result);
     }
 
-    public record UpdateCategoryRequest(bool? IsExcludedFromReports, decimal? MonthlyBudget);
+    public record UpdateCategoryRequest(bool? IsExcludedFromReports, decimal? MonthlyBudget, int? CategoryGroupId);
 
     [HttpPut("{name}")]
     public async Task<IActionResult> Update(string name, UpdateCategoryRequest req, CancellationToken ct)
@@ -117,6 +123,7 @@ public class CategoriesController : ControllerBase
                 Name = trimmed,
                 IsExcludedFromReports = req.IsExcludedFromReports ?? false,
                 MonthlyBudget = req.MonthlyBudget,
+                CategoryGroupId = req.CategoryGroupId == -1 ? null : req.CategoryGroupId,
             };
             _db.CategorySettings.Add(setting);
         }
@@ -124,10 +131,12 @@ public class CategoriesController : ControllerBase
         {
             if (req.IsExcludedFromReports is not null) setting.IsExcludedFromReports = req.IsExcludedFromReports.Value;
             if (req.MonthlyBudget is not null) setting.MonthlyBudget = req.MonthlyBudget < 0 ? null : req.MonthlyBudget;
+            if (req.CategoryGroupId is not null)
+                setting.CategoryGroupId = req.CategoryGroupId == -1 ? null : req.CategoryGroupId;
         }
 
         await _db.SaveChangesAsync(ct);
-        return Ok(new { setting.Name, setting.IsExcludedFromReports, setting.MonthlyBudget });
+        return Ok(new { setting.Name, setting.IsExcludedFromReports, setting.MonthlyBudget, setting.CategoryGroupId });
     }
 
     private async Task<List<string>> BuildNameListAsync(CancellationToken ct)
@@ -144,9 +153,15 @@ public class CategoriesController : ControllerBase
             .Distinct()
             .ToListAsync(ct);
 
+        var fromSettings = await _db.CategorySettings
+            .Where(s => s.UserId == CurrentUserId)
+            .Select(s => s.Name)
+            .ToListAsync(ct);
+
         return CategoryRules.HardcodedCategories
             .Concat(fromExpenses)
             .Concat(fromRules)
+            .Concat(fromSettings)
             .Select(c => c.Trim())
             .Where(c => !string.IsNullOrEmpty(c))
             .Distinct(StringComparer.OrdinalIgnoreCase)

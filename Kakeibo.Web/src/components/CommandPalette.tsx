@@ -72,7 +72,7 @@ export default function CommandPalette() {
             <TuneIcon fontSize="small" /> Reconcile
           </Command.Item>
           <Command.Item onSelect={() => run(() => navigate('/rules'))}>
-            <RuleIcon fontSize="small" /> Rules
+            <RuleIcon fontSize="small" /> Category rules
           </Command.Item>
           <Command.Item onSelect={() => run(() => navigate('/categories'))}>
             <CategoryIcon fontSize="small" /> Categories

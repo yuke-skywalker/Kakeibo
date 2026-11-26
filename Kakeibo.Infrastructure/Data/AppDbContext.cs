@@ -11,6 +11,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
     public DbSet<CategorySetting> CategorySettings => Set<CategorySetting>();
+    public DbSet<CategoryGroup> CategoryGroups => Set<CategoryGroup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +44,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
              .OnDelete(DeleteBehavior.Cascade);
             c.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
             c.Property(x => x.MonthlyBudget).HasPrecision(18, 2);
+
+            c.HasOne(x => x.CategoryGroup)
+             .WithMany(g => g.Members)
+             .HasForeignKey(x => x.CategoryGroupId)
+             .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CategoryGroup>(g =>
+        {
+            g.HasOne(x => x.User)
+             .WithMany()
+             .HasForeignKey(x => x.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+            g.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
+            g.Property(x => x.MonthlyBudget).HasPrecision(18, 2);
         });
     }
 }

@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Chip, Paper, Stack, Switch, TextField, Tooltip, Typography,
+  Autocomplete, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, IconButton, MenuItem,
+  Paper, Select, Stack, Switch, TextField, Tooltip, Typography,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel,
 } from '@mui/material'
+import CheckBoxIcon from '@mui/icons-material/CheckBox'
+import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
+import EditIcon from '@mui/icons-material/EditOutlined'
+import AddIcon from '@mui/icons-material/Add'
+import DeleteIcon from '@mui/icons-material/DeleteOutline'
 import { apiFetch, ApiError } from '../lib/api'
 import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
@@ -14,8 +20,17 @@ type CategoryInfo = {
   spentThisMonth: number
   isExcludedFromReports: boolean
   monthlyBudget: number | null
+  categoryGroupId: number | null
+  categoryGroupName: string | null
   hasRule: boolean
   isHardcoded: boolean
+}
+
+type CategoryGroup = {
+  id: number
+  name: string
+  monthlyBudget: number | null
+  members: string[]
 }
 
 type SortKey = 'name' | 'count' | 'total'
@@ -29,12 +44,29 @@ export default function Categories() {
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('total')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [addOpen, setAddOpen] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [addSaving, setAddSaving] = useState(false)
+
+  const [groups, setGroups] = useState<CategoryGroup[]>([])
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false)
+  const [groupName, setGroupName] = useState('')
+  const [groupBudget, setGroupBudget] = useState('')
+  const [groupInitialMembers, setGroupInitialMembers] = useState<string[]>([])
+  const [groupSaving, setGroupSaving] = useState(false)
+  const [memberDialogGroup, setMemberDialogGroup] = useState<CategoryGroup | null>(null)
+  const [memberSelection, setMemberSelection] = useState<string[]>([])
+  const [memberSaving, setMemberSaving] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await apiFetch<CategoryInfo[]>('/api/categories/stats')
+      const [data, grps] = await Promise.all([
+        apiFetch<CategoryInfo[]>('/api/categories/stats'),
+        apiFetch<CategoryGroup[]>('/api/category-groups'),
+      ])
       setCategories(data)
+      setGroups(grps)
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Failed to load categories')
     } finally {
@@ -56,6 +88,130 @@ export default function Categories() {
       // Revert on failure
       setCategories(prev => prev.map(c => c.name === cat.name ? { ...c, isExcludedFromReports: cat.isExcludedFromReports } : c))
       toast.error(err instanceof ApiError ? err.message : 'Failed to update category')
+    }
+  }
+
+  async function createGroup() {
+    const trimmed = groupName.trim()
+    if (!trimmed) { toast.error('Group name required.'); return }
+    const budget = groupBudget.trim() === '' ? null : Number(groupBudget)
+    if (budget != null && (Number.isNaN(budget) || budget < 0)) { toast.error('Invalid budget.'); return }
+    setGroupSaving(true)
+    try {
+      const created = await apiFetch<{ id: number; name: string }>('/api/category-groups', {
+        method: 'POST',
+        body: JSON.stringify({ name: trimmed, monthlyBudget: budget }),
+      })
+      if (groupInitialMembers.length > 0) {
+        await apiFetch(`/api/category-groups/${created.id}/members`, {
+          method: 'PUT',
+          body: JSON.stringify({ memberNames: groupInitialMembers }),
+        })
+      }
+      toast.success(
+        groupInitialMembers.length > 0
+          ? `Group "${trimmed}" created with ${groupInitialMembers.length} categor${groupInitialMembers.length === 1 ? 'y' : 'ies'}.`
+          : `Group "${trimmed}" created.`,
+      )
+      setGroupDialogOpen(false)
+      setGroupName('')
+      setGroupBudget('')
+      setGroupInitialMembers([])
+      await load()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to create group')
+    } finally {
+      setGroupSaving(false)
+    }
+  }
+
+  function openEditMembers(g: CategoryGroup) {
+    setMemberDialogGroup(g)
+    setMemberSelection(g.members)
+  }
+
+  async function saveMembers() {
+    if (!memberDialogGroup) return
+    setMemberSaving(true)
+    try {
+      await apiFetch(`/api/category-groups/${memberDialogGroup.id}/members`, {
+        method: 'PUT',
+        body: JSON.stringify({ memberNames: memberSelection }),
+      })
+      toast.success(`Updated members of "${memberDialogGroup.name}".`)
+      setMemberDialogGroup(null)
+      await load()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update members')
+    } finally {
+      setMemberSaving(false)
+    }
+  }
+
+  async function deleteGroup(id: number) {
+    try {
+      await apiFetch(`/api/category-groups/${id}`, { method: 'DELETE' })
+      toast.success('Group deleted.')
+      await load()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to delete group')
+    }
+  }
+
+  async function updateGroupBudget(g: CategoryGroup, value: string) {
+    const budget = value.trim() === '' ? null : Number(value)
+    if (budget != null && (Number.isNaN(budget) || budget < 0)) return
+    setGroups(prev => prev.map(x => x.id === g.id ? { ...x, monthlyBudget: budget } : x))
+    try {
+      await apiFetch(`/api/category-groups/${g.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ monthlyBudget: budget == null ? -1 : budget }),
+      })
+    } catch (err) {
+      setGroups(prev => prev.map(x => x.id === g.id ? { ...x, monthlyBudget: g.monthlyBudget } : x))
+      toast.error(err instanceof ApiError ? err.message : 'Failed to update budget')
+    }
+  }
+
+  async function assignCategoryToGroup(cat: CategoryInfo, groupId: number | null) {
+    setCategories(prev => prev.map(c => c.name === cat.name ? {
+      ...c,
+      categoryGroupId: groupId,
+      categoryGroupName: groupId == null ? null : (groups.find(g => g.id === groupId)?.name ?? null),
+    } : c))
+    try {
+      await apiFetch(`/api/categories/${encodeURIComponent(cat.name)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ categoryGroupId: groupId ?? -1 }),
+      })
+      await load()
+    } catch (err) {
+      setCategories(prev => prev.map(c => c.name === cat.name ? cat : c))
+      toast.error(err instanceof ApiError ? err.message : 'Failed to assign group')
+    }
+  }
+
+  async function createCategory() {
+    const trimmed = newName.trim()
+    if (!trimmed) { toast.error('Category name required.'); return }
+    if (categories.some(c => c.name.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error(`"${trimmed}" already exists.`)
+      return
+    }
+    setAddSaving(true)
+    try {
+      await apiFetch(`/api/categories/${encodeURIComponent(trimmed)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isExcludedFromReports: false }),
+      })
+      toast.success(`Created "${trimmed}".`)
+      setAddOpen(false)
+      setNewName('')
+      await load()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Failed to create category')
+    } finally {
+      setAddSaving(false)
     }
   }
 
@@ -104,6 +260,47 @@ export default function Categories() {
       </Typography>
 
 
+      <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
+        <Stack direction="row" alignItems="center" sx={{ mb: 2 }}>
+          <Typography variant="h6" sx={{ flex: 1 }}>Budget groups ({groups.length})</Typography>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setGroupDialogOpen(true)} sx={{ textTransform: 'none' }}>
+            Add group
+          </Button>
+        </Stack>
+        {groups.length === 0 ? (
+          <Typography variant="body2" color="textSecondary">
+            Group related categories (e.g. <em>Groceries</em> + <em>Eating Out</em> → <em>Food</em>) to track a combined budget.
+          </Typography>
+        ) : (
+          <Stack spacing={1}>
+            {groups.map(g => (
+              <Stack key={g.id} direction="row" alignItems="center" spacing={2} sx={{ p: 1, borderRadius: 1, '&:hover': { backgroundColor: 'action.hover' } }}>
+                <Typography sx={{ fontWeight: 500, minWidth: 140 }}>{g.name}</Typography>
+                <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ flex: 1, gap: 0.5 }}>
+                  {g.members.length === 0
+                    ? <Typography variant="body2" color="textSecondary">No categories assigned yet.</Typography>
+                    : g.members.map(m => <Chip key={m} size="small" variant="outlined" label={m} />)}
+                </Stack>
+                <TextField
+                  size="small"
+                  type="number"
+                  defaultValue={g.monthlyBudget ?? ''}
+                  onBlur={e => updateGroupBudget(g, e.target.value)}
+                  slotProps={{ htmlInput: { min: 0, step: 10, style: { textAlign: 'right', width: 90 } } }}
+                  placeholder="Budget"
+                />
+                <IconButton size="small" onClick={() => openEditMembers(g)} aria-label="Edit members">
+                  <EditIcon fontSize="small" />
+                </IconButton>
+                <IconButton size="small" onClick={() => deleteGroup(g.id)} aria-label="Delete group">
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            ))}
+          </Stack>
+        )}
+      </Paper>
+
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>
           <Typography variant="h6" sx={{ flex: 1 }}>{categories.length} categor{categories.length === 1 ? 'y' : 'ies'}</Typography>
@@ -114,6 +311,9 @@ export default function Categories() {
             onChange={e => setSearch(e.target.value)}
             sx={{ width: { md: 280 } }}
           />
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ textTransform: 'none' }}>
+            Add category
+          </Button>
         </Stack>
 
         <TableContainer>
@@ -135,6 +335,7 @@ export default function Categories() {
                     Total spent
                   </TableSortLabel>
                 </TableCell>
+                <TableCell>Group</TableCell>
                 <TableCell align="right">Monthly budget</TableCell>
                 <TableCell align="center">Hide from reports</TableCell>
               </TableRow>
@@ -155,6 +356,23 @@ export default function Categories() {
                   </TableCell>
                   <TableCell align="right">{c.expenseCount}</TableCell>
                   <TableCell align="right">{nzd.format(c.totalSpent)}</TableCell>
+                  <TableCell>
+                    <FormControl size="small" sx={{ minWidth: 140 }}>
+                      <Select
+                        value={c.categoryGroupId ?? ''}
+                        displayEmpty
+                        onChange={e => {
+                          const v = e.target.value as number | ''
+                          assignCategoryToGroup(c, v === '' ? null : Number(v))
+                        }}
+                      >
+                        <MenuItem value=""><em>— None —</em></MenuItem>
+                        {groups.map(g => (
+                          <MenuItem key={g.id} value={g.id}>{g.name}</MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </TableCell>
                   <TableCell align="right">
                     <TextField
                       size="small"
@@ -174,6 +392,114 @@ export default function Categories() {
           </Table>
         </TableContainer>
       </Paper>
+
+      <Dialog open={memberDialogGroup !== null} onClose={() => setMemberDialogGroup(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Edit members — {memberDialogGroup?.name}</DialogTitle>
+        <DialogContent>
+          <Autocomplete
+            multiple
+            disableCloseOnSelect
+            options={categories.map(c => c.name).sort()}
+            value={memberSelection}
+            onChange={(_, v) => setMemberSelection(v)}
+            sx={{ mt: 1 }}
+            renderInput={(params) => <TextField {...params} label={`Categories (${memberSelection.length} selected)`} placeholder="Add categories" />}
+            renderOption={(props, option, { selected }) => {
+              const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }
+              return (
+                <li key={key} {...rest}>
+                  <Checkbox
+                    icon={<CheckBoxOutlineBlankIcon fontSize="small" />}
+                    checkedIcon={<CheckBoxIcon fontSize="small" />}
+                    size="small"
+                    style={{ marginRight: 8 }}
+                    checked={selected}
+                  />
+                  {option}
+                </li>
+              )
+            }}
+            renderTags={(value, getTagProps) => value.map((option, index) => (
+              <Chip variant="outlined" label={option} size="small" {...getTagProps({ index })} key={option} />
+            ))}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMemberDialogGroup(null)} disabled={memberSaving}>Cancel</Button>
+          <Button onClick={saveMembers} variant="contained" disabled={memberSaving}>
+            {memberSaving ? 'Saving…' : 'Save'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={groupDialogOpen} onClose={() => setGroupDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Add budget group</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField label="Group name" value={groupName} onChange={e => setGroupName(e.target.value)} autoFocus />
+            <TextField
+              label="Monthly budget (optional)"
+              type="number"
+              value={groupBudget}
+              onChange={e => setGroupBudget(e.target.value)}
+              slotProps={{ htmlInput: { min: 0, step: 10 } }}
+            />
+            <Autocomplete
+              multiple
+              disableCloseOnSelect
+              options={categories.map(c => c.name).sort()}
+              value={groupInitialMembers}
+              onChange={(_, v) => setGroupInitialMembers(v)}
+              renderInput={(params) => <TextField {...params} label={`Members (${groupInitialMembers.length} selected)`} placeholder="Add categories" />}
+              renderOption={(props, option, { selected }) => {
+                const { key, ...rest } = props as React.HTMLAttributes<HTMLLIElement> & { key?: React.Key }
+                return (
+                  <li key={key} {...rest}>
+                    <Checkbox
+                      icon={<CheckBoxOutlineBlankIcon fontSize="small" />}
+                      checkedIcon={<CheckBoxIcon fontSize="small" />}
+                      size="small"
+                      style={{ marginRight: 8 }}
+                      checked={selected}
+                    />
+                    {option}
+                  </li>
+                )
+              }}
+              renderTags={(value, getTagProps) => value.map((option, index) => (
+                <Chip variant="outlined" label={option} size="small" {...getTagProps({ index })} key={option} />
+              ))}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setGroupDialogOpen(false)} disabled={groupSaving}>Cancel</Button>
+          <Button onClick={createGroup} variant="contained" disabled={groupSaving || !groupName.trim()}>
+            {groupSaving ? 'Saving…' : 'Create'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={addOpen} onClose={() => setAddOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Add category</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              label="Category name"
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              autoFocus
+              onKeyDown={e => { if (e.key === 'Enter') createCategory() }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAddOpen(false)} disabled={addSaving}>Cancel</Button>
+          <Button onClick={createCategory} variant="contained" disabled={addSaving || !newName.trim()}>
+            {addSaving ? 'Saving…' : 'Create'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   )
 }
