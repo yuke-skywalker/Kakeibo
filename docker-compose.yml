@@ -17,5 +17,36 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: .
+      dockerfile: Kakeibo.API/Dockerfile
+    container_name: kakeibo-api
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=kakeibo;Username=kakeibo;Password=kakeibo_dev"
+      Jwt__Issuer: kakeibo-api
+      Jwt__Audience: kakeibo-web
+      Jwt__Key: "dev-only-signing-key-change-me-at-least-32-bytes-long"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5225:8080"
+
+  web:
+    build:
+      context: ./Kakeibo.Web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: "" # same-origin: nginx proxies /api to api:8080
+    container_name: kakeibo-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:8080"
+
 volumes:
   kakeibo_pgdata:

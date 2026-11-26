@@ -21,25 +21,30 @@ A personal spending tracker built around the Japanese *kakeibo* idea of mindful 
 
 ## Running locally
 
-Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download), Node 20+, Docker (or OrbStack / any Docker-compatible runtime), and the EF Core CLI (`dotnet tool install --global dotnet-ef`).
+Only Docker (OrbStack / Docker Desktop / any OCI-compatible runtime) is required:
 
 ```bash
-# 1. Start Postgres
-docker compose up -d
-
-# 2. Apply EF migrations
-dotnet ef database update -p Kakeibo.Infrastructure -s Kakeibo.API
-
-# 3. Run the API (http://localhost:5225)
-dotnet run --project Kakeibo.API
-
-# 4. In another terminal: run the Vite dev server (http://localhost:5173)
-cd Kakeibo.Web
-npm install
-npm run dev
+docker compose up --build -d
 ```
 
-Open http://localhost:5173, register a user, upload an ANZ xlsx transaction export, and the pipeline takes it from there.
+Open http://localhost:5173, register a user, upload an ANZ xlsx transaction export, and the pipeline takes it from there. The API applies EF migrations on startup, so nothing else to run.
+
+### Developer mode (hot reload)
+
+If you'd rather iterate on the API or Web without rebuilding images each time:
+
+```bash
+# 1. Start Postgres on its own
+docker compose up -d postgres
+
+# 2. API on http://localhost:5225
+dotnet run --project Kakeibo.API
+
+# 3. Web on http://localhost:5173
+cd Kakeibo.Web && npm install && npm run dev
+```
+
+Prerequisites for developer mode: [.NET 10 SDK](https://dotnet.microsoft.com/download), Node 20+, and the EF Core CLI (`dotnet tool install --global dotnet-ef`).
 
 ## Project layout
 

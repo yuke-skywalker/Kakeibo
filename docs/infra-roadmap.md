@@ -7,7 +7,7 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 ## Progress at a glance
 
 - [x] Phase 0 — Local Postgres in Docker, EF migrations, running API/Web via `dotnet run` / `npm run dev`
-- [ ] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
+- [x] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
 - [ ] Phase 2 — AWS account hygiene
 - [ ] Phase 3 — First manual AWS deploy (ClickOps)
 - [ ] Phase 4 — Codify in Terraform
@@ -33,14 +33,14 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 
 Goal: `docker compose up` brings the whole app (API + Web + DB) online with no host-side `dotnet` or `npm` processes.
 
-- [ ] `Kakeibo.API/Dockerfile` — multi-stage: SDK image for build, aspnet runtime image for serve. Non-root user.
-- [ ] `Kakeibo.Web/Dockerfile` — multi-stage: Node image for `npm ci && npm run build`, nginx image for serve. Nginx config proxies `/api` to the API service.
-- [ ] `docker-compose.yml` extended with `api` and `web` services + a shared network. API `depends_on` postgres `healthcheck`.
-- [ ] `.dockerignore` files for both projects to keep images lean.
-- [ ] API connection string reads from `ConnectionStrings__DefaultConnection` env var, falling back to `appsettings.json` for local `dotnet run`.
-- [ ] JWT signing key reads from `Jwt__Key` env var in production builds; dev file still works.
-- [ ] `docker compose up` yields a working app at `http://localhost:5173` with the API reachable at `http://localhost:5225/api/...`.
-- [ ] README updated with the one-command bring-up.
+- [x] `Kakeibo.API/Dockerfile` — multi-stage: SDK image for build, aspnet runtime image for serve. Non-root user.
+- [x] `Kakeibo.Web/Dockerfile` — multi-stage: Node image for `npm ci && npm run build`, nginx image for serve. Nginx config proxies `/api` to the API service.
+- [x] `docker-compose.yml` extended with `api` and `web` services + a shared network. API `depends_on` postgres `healthcheck`.
+- [x] `.dockerignore` files for both projects to keep images lean.
+- [x] API connection string reads from `ConnectionStrings__DefaultConnection` env var, falling back to `appsettings.json` for local `dotnet run`.
+- [x] JWT signing key reads from `Jwt__Key` env var in production builds; dev file still works.
+- [x] `docker compose up` yields a working app at `http://localhost:5173` with the API reachable at `http://localhost:5225/api/...`.
+- [x] README updated with the one-command bring-up.
 
 **Acceptance:** fresh clone + `docker compose up --build` + register a user + upload a statement. No host-side .NET or Node needed.
 

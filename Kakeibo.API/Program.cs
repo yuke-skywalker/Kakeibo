@@ -9,11 +9,16 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Allow the configured frontend origin(s). Comma-separated list in
+// Cors:AllowedOrigins; falls back to the Vite dev server for local `dotnet run`.
+var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? "http://localhost:5173")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("http://localhost:5173")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod();
     });
@@ -66,14 +71,21 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Apply pending EF migrations on startup so the container works out of the box.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-else
-{
-    app.UseHttpsRedirection();
-}
+// Note: HTTPS termination lives at the load balancer / nginx layer in
+// containerised deploys; the app always binds HTTP internally.
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.UseCors();
 app.UseAuthentication();
