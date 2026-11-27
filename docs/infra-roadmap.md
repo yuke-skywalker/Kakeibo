@@ -78,7 +78,7 @@ Goal: a safe-to-experiment AWS account with guardrails.
 - [ ] IAM admin user with programmatic access (no console access to root for day-to-day)
 - [ ] AWS CLI configured via `aws configure --profile kakeibo`
 - [ ] Billing alert at $5/month via CloudWatch Billing + SNS email
-- [ ] Region choice recorded (suggest `ap-southeast-2` Sydney for NZ latency)
+- [ ] Region choice recorded — **`ap-southeast-2` (Sydney)** for NZ latency
 
 **Acceptance:** `aws sts get-caller-identity --profile kakeibo` returns the IAM admin ARN; billing alert tested by viewing in Console.
 
@@ -128,8 +128,9 @@ Goal: reproduce Phase 3 from code; tear down ClickOps resources and recreate fro
 Goal: push to `main` triggers a build-and-deploy pipeline. No long-lived AWS keys in GitHub.
 
 - [ ] OIDC trust between GitHub and AWS: IAM role assumable by this repo only
-- [ ] Workflow `ci.yml`: on PR, run `dotnet test`, `npm run build`, `npm test`, `terraform fmt -check`
-- [ ] Publish coverage to Codecov (badge in README, trend dashboard, per-PR diff comment)
+- [x] Workflow `tests.yml`: on PR and push to main, run backend `dotnet test` with coverage and frontend `vitest run --coverage`. Upload both to Codecov with per-stack flags. Badges in the README.
+- [ ] Extend the workflow with `npm run build` (SPA build) and `terraform fmt -check` once Terraform lives in the repo
+- [ ] Deploy workflow `deploy.yml` (Phase 5 proper)
 - [ ] Workflow `deploy.yml`: on push to `main`, build + push images to ECR with the commit SHA as tag, then `terraform apply` with the new tag, then force ECS service update
 - [ ] Add a `/health` endpoint to the API and use it as the ALB target group health check
 - [ ] Deploy status badge in the README

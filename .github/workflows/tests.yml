@@ -1,0 +1,91 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (xUnit + Coverlet)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Kakeibo.Tests/Kakeibo.Tests.csproj
+
+      - name: Test with coverage
+        run: >
+          dotnet test Kakeibo.Tests/Kakeibo.Tests.csproj
+          --no-restore
+          --configuration Release
+          --logger "trx;LogFileName=tests.trx"
+          --collect:"XPlat Code Coverage"
+          --settings Kakeibo.Tests/coverlet.runsettings
+          --results-directory TestResults
+
+      - name: Locate coverage file
+        id: coverage
+        run: |
+          file=$(find TestResults -name 'coverage.cobertura.xml' | head -1)
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "Found coverage at $file"
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ${{ steps.coverage.outputs.file }}
+          flags: backend
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Upload test results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults
+
+  frontend:
+    name: Frontend (Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Kakeibo.Web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Kakeibo.Web/package-lock.json
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Test with coverage
+        run: npm test -- --coverage --coverage.reporter=cobertura --coverage.reporter=text-summary
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: Kakeibo.Web/coverage/cobertura-coverage.xml
+          flags: frontend
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
