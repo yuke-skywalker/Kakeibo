@@ -59,6 +59,7 @@ Goal: a green test suite guards the domain-logic hotspots so later CI/CD can enf
 - [x] Unit tests for `AnzStatementImporter` — loads a tiny fixture xlsx, asserts parsing, dedup fingerprint, and per-user isolation
 - [x] Integration tests (`WebApplicationFactory`) for register / login / `/me`, Rules CRUD + export/import, Categories (hide / budget / groups), and Expenses (list / import / update / bulk categorise / re-categorise) against the in-memory EF Core provider
 - [x] Frontend: Vitest + pure-function tests for `pickLabel`, `normaliseTruncated`, `suggestPattern`
+- [x] End-to-end: Playwright smoke test (register → dashboard → sign out → sign in) against the docker compose stack
 - [x] `dotnet test` from the repo root is green; `npm test` in `Kakeibo.Web` is green
 - [x] Add a short "Testing" section to the README
 

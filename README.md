@@ -75,6 +75,19 @@ cd Kakeibo.Web && npm test
 Covers the pure-function display helpers: `pickLabel`,
 `normaliseTruncated`, `suggestPattern`.
 
+End-to-end (Playwright, Chromium):
+
+```bash
+docker compose up -d        # bring the stack up first
+cd Kakeibo.Web
+npm run test:e2e
+```
+
+A single smoke test exercises the real UI: visit `/register`, create a
+fresh account, confirm the Dashboard renders with the new user's display
+name, sign out via the avatar menu, and sign back in. Runs against the
+docker compose stack at `http://localhost:5173` in ~1.5 seconds.
+
 ### Coverage
 
 A convenience script runs both suites with coverage and prints a

@@ -5,5 +5,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    // Keep Playwright specs out of Vitest's reach.
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
 })
