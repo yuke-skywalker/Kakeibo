@@ -10,6 +10,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { apiFetch, ApiError } from '../lib/api'
 import { useToast } from "../lib/toast"
 import { TablePageSkeleton } from '../components/Skeletons'
+import { normaliseTruncated, pickLabel } from '../lib/labelling'
 
 type Expense = {
   id: number
@@ -131,61 +132,6 @@ export default function Expenses() {
     return new Date(y, m - 1, 1).toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' })
   }
 
-  function normaliseTruncated(value: string): string {
-    // ANZ clips a handful of fields at exactly 12 chars in the xlsx export.
-    // Expand back to the full name for known chains, only when length === 12.
-    if (!value || value.length !== 12) return value
-    const map: Record<string, string> = {
-      'Woolworths N': 'Woolworths',
-      'Tobys Seafoo': 'Tobys Seafood',
-      'The Warehous': 'The Warehouse',
-      'Chemist Ware': 'Chemist Warehouse',
-      'State Insura': 'State Insurance',
-      'Tower Insura': 'Tower Insurance',
-      'AMI Insuranc': 'AMI Insurance',
-      'Life Pharmac': 'Life Pharmacy',
-      'Contact Ener': 'Contact Energy',
-      'Electric Kiw': 'Electric Kiwi',
-      'Event Cinema': 'Event Cinemas',
-      'Harvey Norma': 'Harvey Norman',
-      'Interislande': 'Interislander',
-      'Air New Zeal': 'Air New Zealand',
-      'Noel Leemin': 'Noel Leeming',
-    }
-    return map[value] ?? value
-  }
-
-  function pickLabel(e: Expense): string {
-    const type = (e.transactionType ?? '').toUpperCase()
-    const details = normaliseTruncated(e.details?.trim() ?? '')
-    const particulars = normaliseTruncated(e.particulars?.trim() ?? '')
-    const code = normaliseTruncated(e.code?.trim() ?? '')
-    const reference = normaliseTruncated(e.reference?.trim() ?? '')
-    const hasLetters = (s: string) => /[a-zA-Z]{2,}/.test(s)
-
-    // Visa Purchase / Hold: masked card in Details → merchant is in Code / Reference.
-    if (type.includes('VISA')) {
-      return code || reference || details || e.description || ''
-    }
-
-    // User-managed payments: prefer Particulars (what the user wrote like "Rent")
-    // unless it's empty or just numbers/codes.
-    const userManaged =
-      type.includes('AUTOMATIC') ||
-      type.includes('DIRECT') ||
-      type === 'PAYMENT' ||
-      type === 'TRANSFER'
-    if (userManaged && hasLetters(particulars)) {
-      // If Details is also meaningful and different, show both for context.
-      if (hasLetters(details) && details.toLowerCase() !== particulars.toLowerCase()) {
-        return `${particulars} · ${details}`
-      }
-      return particulars
-    }
-
-    // Default (Eft-Pos / Payment without Particulars / etc.): Details.
-    return details || particulars || code || reference || e.description || ''
-  }
 
   const handleRecategorize = async () => {
     setRecategorizing(true)

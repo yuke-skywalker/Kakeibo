@@ -46,13 +46,37 @@ cd Kakeibo.Web && npm install && npm run dev
 
 Prerequisites for developer mode: [.NET 10 SDK](https://dotnet.microsoft.com/download), Node 20+, and the EF Core CLI (`dotnet tool install --global dotnet-ef`).
 
+## Testing
+
+Backend (xUnit, FluentAssertions, EF Core InMemory):
+
+```bash
+dotnet test Kakeibo.Tests
+```
+
+Covers `CategoryRules` (hardcoded merchant map), `CategorizationService`
+(user rules override hardcoded), and `AnzStatementImporter` (parse,
+dedup, per-user isolation, header validation) against an in-memory DB
+seeded from code.
+
+Frontend (Vitest):
+
+```bash
+cd Kakeibo.Web && npm test
+```
+
+Covers the pure-function display helpers: `pickLabel`,
+`normaliseTruncated`, `suggestPattern`.
+
 ## Project layout
 
 ```
 Kakeibo.API/              ASP.NET Core API — controllers, Program.cs, DI
 Kakeibo.Infrastructure/   EF Core DbContext, entities, migrations, importer, rules
-Kakeibo.Web/              Vite + React frontend
-docker-compose.yml        Local Postgres
+Kakeibo.Tests/            xUnit test suite (CategoryRules, Categorization, importer)
+Kakeibo.Web/              Vite + React frontend (Vitest in src/lib/__tests__/)
+docker-compose.yml        Local Postgres + API + Web
+docs/                     Infra roadmap and other living docs
 ```
 
 ## Status

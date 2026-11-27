@@ -8,6 +8,7 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 
 - [x] Phase 0 — Local Postgres in Docker, EF migrations, running API/Web via `dotnet run` / `npm run dev`
 - [x] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
+- [x] Phase 1.5 — Test suite + `dotnet test` / `npm test` in the repo root
 - [ ] Phase 2 — AWS account hygiene
 - [ ] Phase 3 — First manual AWS deploy (ClickOps)
 - [ ] Phase 4 — Codify in Terraform
@@ -45,6 +46,25 @@ Goal: `docker compose up` brings the whole app (API + Web + DB) online with no h
 **Acceptance:** fresh clone + `docker compose up --build` + register a user + upload a statement. No host-side .NET or Node needed.
 
 **Learned:** multi-stage Dockerfiles, container networking, env-var-driven config.
+
+---
+
+## Phase 1.5 — Test suite
+
+Goal: a green test suite guards the domain-logic hotspots so later CI/CD can enforce quality on every PR.
+
+- [x] `Kakeibo.Tests/` xUnit project referencing `Kakeibo.Infrastructure`
+- [x] Unit tests for `CategoryRules.Categorize` — table-driven coverage of the hardcoded merchant → category map
+- [x] Unit tests for `CategorizationService` — verifies user rules override hardcoded, order of precedence
+- [x] Unit tests for `AnzStatementImporter` — loads a tiny fixture xlsx, asserts parsing, dedup fingerprint, and per-user isolation
+- [ ] Integration tests (`WebApplicationFactory`) for register → login → `/me` and `/api/expenses` happy paths against an in-memory or testcontainers Postgres (deferred — move into Phase 5 when CI/CD arrives)
+- [x] Frontend: Vitest + pure-function tests for `pickLabel`, `normaliseTruncated`, `suggestPattern`
+- [x] `dotnet test` from the repo root is green; `npm test` in `Kakeibo.Web` is green
+- [x] Add a short "Testing" section to the README
+
+**Acceptance:** `dotnet test` and `npm test` both green locally. Breaking a known rule (e.g. removing `COUNTDOWN → Groceries`) makes the suite red.
+
+**Learned:** xUnit + FluentAssertions, test fixture design, `WebApplicationFactory`, Vitest, keeping tests fast enough to run on every save.
 
 ---
 
