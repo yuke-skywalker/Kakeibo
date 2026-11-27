@@ -72,10 +72,19 @@ builder.Services.AddAuthorization();
 var app = builder.Build();
 
 // Apply pending EF migrations on startup so the container works out of the box.
+// The in-memory provider used by integration tests doesn't support migrations;
+// `EnsureCreated` covers both cases.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
+    if (db.Database.IsRelational())
+    {
+        db.Database.Migrate();
+    }
+    else
+    {
+        db.Database.EnsureCreated();
+    }
 }
 
 if (app.Environment.IsDevelopment())

@@ -57,7 +57,7 @@ Goal: a green test suite guards the domain-logic hotspots so later CI/CD can enf
 - [x] Unit tests for `CategoryRules.Categorize` — table-driven coverage of the hardcoded merchant → category map
 - [x] Unit tests for `CategorizationService` — verifies user rules override hardcoded, order of precedence
 - [x] Unit tests for `AnzStatementImporter` — loads a tiny fixture xlsx, asserts parsing, dedup fingerprint, and per-user isolation
-- [ ] Integration tests (`WebApplicationFactory`) for register → login → `/me` and `/api/expenses` happy paths against an in-memory or testcontainers Postgres (deferred — move into Phase 5 when CI/CD arrives)
+- [x] Integration tests (`WebApplicationFactory`) for register / login / `/me`, Rules CRUD + export/import, Categories (hide / budget / groups), and Expenses (list / import / update / bulk categorise / re-categorise) against the in-memory EF Core provider
 - [x] Frontend: Vitest + pure-function tests for `pickLabel`, `normaliseTruncated`, `suggestPattern`
 - [x] `dotnet test` from the repo root is green; `npm test` in `Kakeibo.Web` is green
 - [x] Add a short "Testing" section to the README
@@ -127,7 +127,8 @@ Goal: reproduce Phase 3 from code; tear down ClickOps resources and recreate fro
 Goal: push to `main` triggers a build-and-deploy pipeline. No long-lived AWS keys in GitHub.
 
 - [ ] OIDC trust between GitHub and AWS: IAM role assumable by this repo only
-- [ ] Workflow `ci.yml`: on PR, run `dotnet test`, `npm run build`, `terraform fmt -check`
+- [ ] Workflow `ci.yml`: on PR, run `dotnet test`, `npm run build`, `npm test`, `terraform fmt -check`
+- [ ] Publish coverage to Codecov (badge in README, trend dashboard, per-PR diff comment)
 - [ ] Workflow `deploy.yml`: on push to `main`, build + push images to ECR with the commit SHA as tag, then `terraform apply` with the new tag, then force ECS service update
 - [ ] Add a `/health` endpoint to the API and use it as the ALB target group health check
 - [ ] Deploy status badge in the README

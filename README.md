@@ -48,16 +48,23 @@ Prerequisites for developer mode: [.NET 10 SDK](https://dotnet.microsoft.com/dow
 
 ## Testing
 
-Backend (xUnit, FluentAssertions, EF Core InMemory):
+Backend (xUnit, FluentAssertions, EF Core InMemory, `WebApplicationFactory`):
 
 ```bash
 dotnet test Kakeibo.Tests
 ```
 
-Covers `CategoryRules` (hardcoded merchant map), `CategorizationService`
-(user rules override hardcoded), and `AnzStatementImporter` (parse,
-dedup, per-user isolation, header validation) against an in-memory DB
-seeded from code.
+Covers:
+
+- `CategoryRules` (hardcoded merchant map)
+- `CategorizationService` (user rules override hardcoded)
+- `AnzStatementImporter` (parse, dedup, per-user isolation, header validation)
+- API integration tests via `WebApplicationFactory`: auth round-trips,
+  rules CRUD + import/export, categories (hide / budget / group assignment),
+  expenses (list / import / update / bulk categorise / re-categorise)
+
+Everything runs against an in-memory EF Core provider — no Docker or
+Postgres required for `dotnet test`.
 
 Frontend (Vitest):
 
@@ -67,6 +74,19 @@ cd Kakeibo.Web && npm test
 
 Covers the pure-function display helpers: `pickLabel`,
 `normaliseTruncated`, `suggestPattern`.
+
+### Coverage
+
+A convenience script runs both suites with coverage and prints a
+hand-written-code percentage (migrations excluded):
+
+```bash
+./scripts/coverage.sh
+```
+
+Current line coverage of hand-written backend code is around 65%. The
+Phase 5 CI workflow will publish this to Codecov so the badge and
+per-PR diff show up on GitHub.
 
 ## Project layout
 
