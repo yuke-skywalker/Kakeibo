@@ -9,7 +9,7 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 - [x] Phase 0 — Local Postgres in Docker, EF migrations, running API/Web via `dotnet run` / `npm run dev`
 - [x] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
 - [x] Phase 1.5 — Test suite + `dotnet test` / `npm test` in the repo root
-- [ ] Phase 2 — AWS account hygiene
+- [x] Phase 2 — AWS account hygiene
 - [ ] Phase 3 — First manual AWS deploy (ClickOps)
 - [ ] Phase 4 — Codify in Terraform
 - [ ] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys)
@@ -73,12 +73,14 @@ Goal: a green test suite guards the domain-logic hotspots so later CI/CD can enf
 
 Goal: a safe-to-experiment AWS account with guardrails.
 
-- [ ] AWS account created with a strong root password
-- [ ] Hardware or TOTP MFA on the root account
-- [ ] IAM admin user with programmatic access (no console access to root for day-to-day)
-- [ ] AWS CLI configured via `aws configure --profile kakeibo`
-- [ ] Billing alert at $5/month via CloudWatch Billing + SNS email
-- [ ] Region choice recorded — **`ap-southeast-2` (Sydney)** for NZ latency
+- [x] AWS account created with a strong root password
+- [x] TOTP MFA on the root account
+- [x] IAM admin user `yuki-admin` with console + CLI access (no console access to root for day-to-day)
+- [x] AWS CLI configured via `aws configure --profile kakeibo`, verified with `aws sts get-caller-identity`
+- [x] Billing alert at $5/month via CloudWatch Billing + SNS email (`kakeibo-billing-over-5usd` alarm → `kakeibo-billing-alerts` topic; email confirmation required on the first subscribe)
+- [x] AWS Budget `kakeibo-monthly-20usd` with 50% / 80% actual + 100% forecasted email thresholds (defence-in-depth alongside the CloudWatch alarm)
+- [x] Region choice recorded — **`ap-southeast-2` (Sydney)** for NZ latency
+- Cost hygiene mental model: `terraform destroy` at the end of every learning session once Phase 4 lands; budget alerts are notifications, not brakes.
 
 **Acceptance:** `aws sts get-caller-identity --profile kakeibo` returns the IAM admin ARN; billing alert tested by viewing in Console.
 
