@@ -1,0 +1,87 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write    # required for OIDC
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false  # queue deploys instead of cancelling mid-rollout
+
+env:
+  AWS_REGION: ap-southeast-2
+  AWS_ACCOUNT_ID: '197309152512'
+  CLUSTER: kakeibo-cluster
+  API_SERVICE: kakeibo-api
+  WEB_SERVICE: kakeibo-web
+  API_REPO: kakeibo-api
+  WEB_REPO: kakeibo-web
+
+jobs:
+  deploy:
+    name: Build, push, roll out
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::197309152512:role/kakeibo-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build + push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Kakeibo.API/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.API_REPO }}:latest
+            ${{ steps.ecr.outputs.registry }}/${{ env.API_REPO }}:${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build + push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: Kakeibo.Web
+          file: Kakeibo.Web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.WEB_REPO }}:latest
+            ${{ steps.ecr.outputs.registry }}/${{ env.WEB_REPO }}:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Force new deployment on both ECS services
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$API_SERVICE" --force-new-deployment --query 'service.deployments[0].status' --output text
+          aws ecs update-service --cluster "$CLUSTER" --service "$WEB_SERVICE" --force-new-deployment --query 'service.deployments[0].status' --output text
+
+      - name: Wait for services to stabilise
+        run: |
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$API_SERVICE" "$WEB_SERVICE"
+          echo "Both services stable."
+
+      - name: Smoke test the ALB
+        run: |
+          URL="http://kakeibo-alb-1588601114.ap-southeast-2.elb.amazonaws.com"
+          for path in "/" "/api/expenses/ping"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$URL$path")
+            echo "$URL$path → $code"
+            [ "$code" = "200" ] || exit 1
+          done
