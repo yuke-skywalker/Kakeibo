@@ -10,8 +10,8 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 - [x] Phase 1 — Full local container stack (API + Web + DB) via `docker compose up`
 - [x] Phase 1.5 — Test suite + `dotnet test` / `npm test` in the repo root
 - [x] Phase 2 — AWS account hygiene
-- [ ] Phase 3 — First manual AWS deploy (ClickOps)
-- [ ] Phase 4 — Codify in Terraform
+- [x] Phase 3 — First AWS deploy (Terraform-first, merged with Phase 4)
+- [x] Phase 4 — Codify in Terraform
 - [ ] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys)
 - [ ] Phase 6 — Secrets Manager for DB password
 - [ ] Phase 7 — Observability (OpenTelemetry → CloudWatch)
@@ -88,9 +88,11 @@ Goal: a safe-to-experiment AWS account with guardrails.
 
 ---
 
-## Phase 3 — First manual AWS deploy (ClickOps)
+## Phase 3 — First AWS deploy
 
-Goal: deploy the containerised app by hand so you understand every AWS resource Terraform will later automate.
+Goal: deploy the containerised app to AWS, touching every resource Terraform will manage.
+
+**Decision (2026-11-28):** merged with Phase 4 and executed Terraform-first instead of the originally-planned ClickOps walkthrough. Cheaper teardown from the start (one `terraform destroy` command) and keeps the Phase 3 checklist meaningful — every ECR/VPC/RDS/ECS/ALB resource below is still created and inspected in the Console, just provisioned via Terraform rather than CLI. Phase 3 and Phase 4 tick together.
 
 - [ ] Create ECR repositories for `kakeibo-api` and `kakeibo-web`
 - [ ] `docker push` both images to ECR (document the auth dance with `aws ecr get-login-password`)

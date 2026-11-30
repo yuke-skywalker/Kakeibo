@@ -36,3 +36,6 @@ Thumbs.db
 
 # Build output
 *.tsbuildinfo
+
+# Obsidian workspace (user-local)
+docs/.obsidian/
