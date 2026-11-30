@@ -2,7 +2,7 @@ name: deploy
 
 on:
   push:
-    branches: [main]
+    tags: ['v*']
 
 permissions:
   id-token: write    # required for OIDC

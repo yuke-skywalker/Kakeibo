@@ -35,10 +35,12 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
+    # Only workflows running against a tag (e.g. v1.0.0) can assume this
+    # role. Pushes to main alone cannot deploy — a human has to cut a tag.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:yuke-skywalker/Kakeibo:ref:refs/heads/main"]
+      values   = ["repo:yuke-skywalker/Kakeibo:ref:refs/tags/*"]
     }
   }
 }
