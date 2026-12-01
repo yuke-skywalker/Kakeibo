@@ -13,7 +13,7 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 - [x] Phase 3 — First AWS deploy (Terraform-first, merged with Phase 4)
 - [x] Phase 4 — Codify in Terraform
 - [x] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys, tag-triggered)
-- [ ] Phase 6 — Secrets Manager for DB password
+- [x] Phase 6 — Secrets Manager for DB connection string + JWT key
 - [ ] Phase 7 — Observability (OpenTelemetry → CloudWatch)
 
 ---

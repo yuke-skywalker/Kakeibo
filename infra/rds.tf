@@ -45,4 +45,12 @@ resource "aws_db_instance" "postgres" {
   tags = {
     Name = "${var.project}-postgres"
   }
+
+  # Password is set once at create time; after that it lives in the
+  # kakeibo/db-password Secrets Manager secret and is managed outside
+  # Terraform. Rotating = update the secret + `aws rds modify-db-instance
+  # --master-user-password <new>` — no `terraform apply` involved.
+  lifecycle {
+    ignore_changes = [password]
+  }
 }

@@ -41,13 +41,7 @@ variable "db_username" {
 }
 
 variable "db_password" {
-  description = "Master Postgres password. Will be moved to Secrets Manager in Phase 6."
-  type        = string
-  sensitive   = true
-}
-
-variable "jwt_key" {
-  description = "JWT signing key used by the API. Will move to Secrets Manager in Phase 6."
+  description = "Master Postgres password — ONLY used at RDS creation time. After create, lifecycle.ignore_changes prevents Terraform from ever touching it; rotations happen via Secrets Manager + aws rds modify-db-instance."
   type        = string
   sensitive   = true
 }

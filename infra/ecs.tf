@@ -32,11 +32,22 @@ resource "aws_ecs_task_definition" "api" {
       }]
       environment = [
         { name = "ASPNETCORE_ENVIRONMENT", value = "Production" },
-        { name = "ConnectionStrings__DefaultConnection",
-          value = "Host=${aws_db_instance.postgres.address};Port=5432;Database=${var.db_name};Username=${var.db_username};Password=${var.db_password}" },
         { name = "Jwt__Issuer", value = "kakeibo-api" },
         { name = "Jwt__Audience", value = "kakeibo-web" },
-        { name = "Jwt__Key", value = var.jwt_key },
+      ]
+      # Secrets are fetched by the ECS Agent (using the task execution role's
+      # IAM permission) and injected as env vars before the container starts.
+      # Plaintext never appears in Terraform state, in task-definition JSON,
+      # or in CloudWatch logs.
+      secrets = [
+        {
+          name      = "ConnectionStrings__DefaultConnection"
+          valueFrom = aws_secretsmanager_secret.db_password.arn
+        },
+        {
+          name      = "Jwt__Key"
+          valueFrom = aws_secretsmanager_secret.jwt_key.arn
+        },
       ]
       logConfiguration = {
         logDriver = "awslogs"
