@@ -1,6 +1,7 @@
 # Kakeibo
 
 [![tests](https://github.com/yuke-skywalker/Kakeibo/actions/workflows/tests.yml/badge.svg)](https://github.com/yuke-skywalker/Kakeibo/actions/workflows/tests.yml)
+[![deploy](https://github.com/yuke-skywalker/Kakeibo/actions/workflows/deploy.yml/badge.svg)](https://github.com/yuke-skywalker/Kakeibo/actions/workflows/deploy.yml)
 [![codecov](https://codecov.io/gh/yuke-skywalker/Kakeibo/branch/main/graph/badge.svg)](https://codecov.io/gh/yuke-skywalker/Kakeibo)
 
 A personal spending tracker built around the Japanese *kakeibo* idea of mindful money management. Upload your bank statements, auto-categorise transactions, teach it your local merchants, and see where your money actually goes.

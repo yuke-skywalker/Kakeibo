@@ -12,7 +12,7 @@ A phased plan to take Kakeibo from "runs on my laptop" to "runs on AWS with a re
 - [x] Phase 2 — AWS account hygiene
 - [x] Phase 3 — First AWS deploy (Terraform-first, merged with Phase 4)
 - [x] Phase 4 — Codify in Terraform
-- [ ] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys)
+- [x] Phase 5 — GitHub Actions CI/CD (OIDC, no long-lived keys, tag-triggered)
 - [ ] Phase 6 — Secrets Manager for DB password
 - [ ] Phase 7 — Observability (OpenTelemetry → CloudWatch)
 
@@ -129,17 +129,16 @@ Goal: reproduce Phase 3 from code; tear down ClickOps resources and recreate fro
 
 ## Phase 5 — GitHub Actions CI/CD
 
-Goal: push to `main` triggers a build-and-deploy pipeline. No long-lived AWS keys in GitHub.
+Goal: cut a tag (e.g. `v0.1.0`) and watch it deploy automatically. No long-lived AWS keys in GitHub.
 
-- [ ] OIDC trust between GitHub and AWS: IAM role assumable by this repo only
+- [x] OIDC trust between GitHub and AWS: IAM role assumable only by this repo's tagged workflows (owner ID 20661022 + repo ID 1471151506, refs/tags/*)
 - [x] Workflow `tests.yml`: on PR and push to main, run backend `dotnet test` with coverage and frontend `vitest run --coverage`. Upload both to Codecov with per-stack flags. Badges in the README.
-- [ ] Extend the workflow with `npm run build` (SPA build) and `terraform fmt -check` once Terraform lives in the repo
-- [ ] Deploy workflow `deploy.yml` (Phase 5 proper)
-- [ ] Workflow `deploy.yml`: on push to `main`, build + push images to ECR with the commit SHA as tag, then `terraform apply` with the new tag, then force ECS service update
-- [ ] Add a `/health` endpoint to the API and use it as the ALB target group health check
-- [ ] Deploy status badge in the README
+- [ ] Extend `tests.yml` with `npm run build` and `terraform fmt -check` (minor polish)
+- [x] Workflow `deploy.yml`: on push of a `v*` tag, build amd64 images with GHA layer cache, push to ECR tagged `latest` + commit SHA, force `aws ecs update-service` on both, wait for services-stable, smoke test the ALB
+- [x] `/health` endpoint on the API used as the ALB target group health check (added in Phase 1)
+- [x] Deploy status badge in the README
 
-**Acceptance:** merge a trivial PR, watch the workflow turn green, confirm the change is live within ~5 minutes.
+**Acceptance:** cut tag `v0.1.0`, workflow goes green, change is live at the ALB URL within ~5 minutes.
 
 **Learned:** OIDC federation, workflow design, environment protection, release safety.
 

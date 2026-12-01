@@ -35,12 +35,15 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Only workflows running against a tag (e.g. v1.0.0) can assume this
-    # role. Pushes to main alone cannot deploy — a human has to cut a tag.
+    # GitHub emits an enhanced sub claim with numeric IDs for owner and
+    # repo (20661022 = yuke-skywalker user ID, 1471151506 = Kakeibo repo
+    # ID). Using the IDs instead of the display names means renames don't
+    # silently break deploys. Pinned to refs/tags/* so a plain push can
+    # never reach prod — only a tag does.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:yuke-skywalker/Kakeibo:ref:refs/tags/*"]
+      values   = ["repo:yuke-skywalker@20661022/Kakeibo@1471151506:ref:refs/tags/*"]
     }
   }
 }
