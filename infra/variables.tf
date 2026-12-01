@@ -50,3 +50,8 @@ variable "my_ip_cidr" {
   description = "Your laptop's public IP in CIDR form, e.g. 203.0.113.42/32. Used so EF Core migrations can reach RDS. Tighten later."
   type        = string
 }
+
+variable "alerts_email" {
+  description = "Email that CloudWatch alarms (e.g. API 5xx) send SNS notifications to."
+  type        = string
+}

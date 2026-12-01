@@ -6,8 +6,26 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
+using Serilog.Formatting.Compact;
+
+// Serilog as the logging pipeline. CompactJsonFormatter emits one JSON
+// document per log event — CloudWatch Logs Insights can then filter and
+// aggregate by any field. In Development we fall back to a human-friendly
+// console format so `dotnet run` output stays readable.
+Log.Logger = new LoggerConfiguration()
+    .Enrich.FromLogContext()
+    .Enrich.WithMachineName()
+    .Enrich.WithEnvironmentName()
+    .WriteTo.Console(
+        Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Production"
+            ? (Serilog.Formatting.ITextFormatter)new CompactJsonFormatter()
+            : new Serilog.Formatting.Display.MessageTemplateTextFormatter(
+                "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}"))
+    .CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSerilog();
 
 // Allow the configured frontend origin(s). Comma-separated list in
 // Cors:AllowedOrigins; falls back to the Vite dev server for local `dotnet run`.
@@ -95,6 +113,19 @@ if (app.Environment.IsDevelopment())
 // containerised deploys; the app always binds HTTP internally.
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+// One structured log line per request: status, path, elapsed ms, user id.
+// CloudWatch Logs Insights can group by any of these for ad-hoc analysis.
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = (ctx, http) =>
+    {
+        ctx.Set("RequestPath", http.Request.Path.Value ?? "");
+        ctx.Set("RequestMethod", http.Request.Method);
+        var userId = http.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userId)) ctx.Set("UserId", userId);
+    };
+});
 
 app.UseCors();
 app.UseAuthentication();
