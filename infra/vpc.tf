@@ -101,8 +101,8 @@ resource "aws_security_group" "alb" {
   }
 }
 
-resource "aws_security_group" "ecs" {
-  name        = "${var.project}-ecs"
+resource "aws_security_group" "api" {
+  name        = "${var.project}-api"
   description = "Allow traffic from the ALB only."
   vpc_id      = aws_vpc.main.id
 
@@ -123,7 +123,33 @@ resource "aws_security_group" "ecs" {
   }
 
   tags = {
-    Name = "${var.project}-ecs"
+    Name = "${var.project}-api"
+  }
+}
+
+resource "aws_security_group" "web" {
+  name        = "${var.project}-web"
+  description = "Allow traffic from the ALB only."
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "App port from ALB"
+    from_port       = 8080
+    to_port         = 8080
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb.id]
+  }
+
+  egress {
+    description = "All out (to reach ECR, Postgres, CloudWatch)"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "${var.project}-web"
   }
 }
 
@@ -137,7 +163,7 @@ resource "aws_security_group" "rds" {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [aws_security_group.ecs.id]
+    security_groups = [aws_security_group.api.id]
   }
 
   # Temporary: allow my laptop IP so `dotnet ef database update` can

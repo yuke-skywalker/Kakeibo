@@ -39,3 +39,9 @@ Thumbs.db
 
 # Obsidian workspace (user-local)
 docs/.obsidian/
+
+# docs/ holds copies of three learning notes (the Obsidian vault itself lives in ~/Notes). Only the roadmap is tracked.
+docs/*
+!docs/Project/
+docs/Project/*
+!docs/Project/Infrastructure roadmap.md

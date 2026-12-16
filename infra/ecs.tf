@@ -70,7 +70,7 @@ resource "aws_ecs_service" "api" {
 
   network_configuration {
     subnets          = aws_subnet.public[*].id
-    security_groups  = [aws_security_group.ecs.id]
+    security_groups  = [aws_security_group.api.id]
     assign_public_ip = true # needed because we have no NAT gateway
   }
 
@@ -123,7 +123,7 @@ resource "aws_ecs_service" "web" {
 
   network_configuration {
     subnets          = aws_subnet.public[*].id
-    security_groups  = [aws_security_group.ecs.id]
+    security_groups  = [aws_security_group.web.id]
     assign_public_ip = true
   }
 

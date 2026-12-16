@@ -86,11 +86,11 @@ resource "aws_cloudwatch_dashboard" "main" {
   dashboard_body = jsonencode({
     widgets = [
       {
-        type       = "metric"
-        x          = 0
-        y          = 0
-        width      = 12
-        height     = 6
+        type   = "metric"
+        x      = 0
+        y      = 0
+        width  = 12
+        height = 6
         properties = {
           title   = "ALB — request rate"
           region  = var.region
@@ -103,11 +103,11 @@ resource "aws_cloudwatch_dashboard" "main" {
         }
       },
       {
-        type       = "metric"
-        x          = 12
-        y          = 0
-        width      = 12
-        height     = 6
+        type   = "metric"
+        x      = 12
+        y      = 0
+        width  = 12
+        height = 6
         properties = {
           title   = "ALB — target response time (p95)"
           region  = var.region
@@ -121,15 +121,15 @@ resource "aws_cloudwatch_dashboard" "main" {
         }
       },
       {
-        type       = "metric"
-        x          = 0
-        y          = 6
-        width      = 12
-        height     = 6
+        type   = "metric"
+        x      = 0
+        y      = 6
+        width  = 12
+        height = 6
         properties = {
-          title   = "API 5xx (custom metric from Serilog)"
-          region  = var.region
-          view    = "timeSeries"
+          title  = "API 5xx (custom metric from Serilog)"
+          region = var.region
+          view   = "timeSeries"
           metrics = [
             ["Kakeibo/API", "Api5xxCount", { stat = "Sum", label = "5xx responses" }],
             [".", "AuthFailedLogins", { stat = "Sum", label = "Failed logins" }],
@@ -138,15 +138,15 @@ resource "aws_cloudwatch_dashboard" "main" {
         }
       },
       {
-        type       = "metric"
-        x          = 12
-        y          = 6
-        width      = 12
-        height     = 6
+        type   = "metric"
+        x      = 12
+        y      = 6
+        width  = 12
+        height = 6
         properties = {
-          title   = "ECS — CPU & memory (API)"
-          region  = var.region
-          view    = "timeSeries"
+          title  = "ECS — CPU & memory (API)"
+          region = var.region
+          view   = "timeSeries"
           metrics = [
             ["AWS/ECS", "CPUUtilization", "ClusterName", aws_ecs_cluster.main.name, "ServiceName", aws_ecs_service.api.name, { stat = "Average", label = "CPU %" }],
             [".", "MemoryUtilization", ".", ".", ".", ".", { stat = "Average", label = "Memory %" }],
@@ -155,15 +155,15 @@ resource "aws_cloudwatch_dashboard" "main" {
         }
       },
       {
-        type       = "metric"
-        x          = 0
-        y          = 12
-        width      = 24
-        height     = 6
+        type   = "metric"
+        x      = 0
+        y      = 12
+        width  = 24
+        height = 6
         properties = {
-          title   = "RDS — CPU & connections"
-          region  = var.region
-          view    = "timeSeries"
+          title  = "RDS — CPU & connections"
+          region = var.region
+          view   = "timeSeries"
           metrics = [
             ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.postgres.id, { stat = "Average", label = "CPU %" }],
             [".", "DatabaseConnections", ".", ".", { stat = "Average", label = "Connections", yAxis = "right" }],
